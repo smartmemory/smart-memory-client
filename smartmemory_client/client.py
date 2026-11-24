@@ -988,6 +988,13 @@ class SmartMemoryClient:
         verification. ``chain_verified`` of ``None`` means nothing to verify
         (legacy or unversioned) — it is NOT a tamper warning.
 
+        A ``versions`` row with ``hash_withheld: True`` has ``content_hash``
+        and ``chain_hash`` set to ``None`` on purpose: the row is at or after a
+        version whose text you are not given, and its hashes would let a reader
+        confirm a guess of that text. It is not a legacy row and not tampering.
+        ``chain_verified`` still checks the stored chain on the server. If you
+        re-verify ``versions`` yourself, stop at the first withheld row.
+
         Args:
             memory_id: Memory item ID.
 
