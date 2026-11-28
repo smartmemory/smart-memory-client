@@ -118,6 +118,9 @@ def test_smartmemory_client_error():
 # Real loopback HTTP server (TEST-MCP-CLIENT-BOARD-TRIAGE-1). These three ran only against a
 # live service on localhost:9001 and were skipped everywhere else; the server answers like the
 # service does for a caller with no credentials: /health is public, every other route is 401.
+# They check the SDK side only (typed error, no credentials sent). The service-side property, that
+# the real app refuses add and search without credentials, is smart-memory-service
+# tests/security/test_sdk_requires_auth_route.py (fix r1, review r1 M1).
 class _NoAuthServiceHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     health_status = 200
