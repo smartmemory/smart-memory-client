@@ -1,7 +1,7 @@
 """Prepared explicit public waits (U49.A2, C-49.contract.sdk-suites; G11, G12, G47).
 
 The helper in ``tests/public_wait.py`` is prepared, not yet used by a converted test: the client's save-then-read
-tests are real-service integration tests owned by the ring-3 SDK harness (``tests/data/save_then_read_census.json``).
+tests are real-service integration tests owned by the ring-3 SDK harness.
 These rows prove the prepared calls surface every outcome the unit requires: queued past the deadline, a fault that
 stays visible with no retry, the reached milestone, and a legacy direct read that is unchanged.
 """

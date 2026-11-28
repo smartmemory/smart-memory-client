@@ -1,9 +1,16 @@
 """Tests for SmartMemory Client"""
 
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import MagicMock, patch
 
 import pytest
-from smartmemory_client import SmartMemoryClient, SmartMemoryClientError
+from smartmemory_client import (
+    SmartMemoryClient,
+    SmartMemoryClientError,
+    SmartMemoryPermissionError,
+)
 
 
 def _mock_search_response():
@@ -108,26 +115,100 @@ def test_smartmemory_client_error():
         raise SmartMemoryClientError("Test error")
 
 
-# Integration tests (require running service)
-@pytest.mark.integration
-def test_health_check(service_available):
-    """Test health check endpoint"""
-    client = SmartMemoryClient("http://localhost:9001")
-    health = client.health_check()
-    assert health["status"] == "healthy"
+# Real loopback HTTP server (TEST-MCP-CLIENT-BOARD-TRIAGE-1). These three ran only against a
+# live service on localhost:9001 and were skipped everywhere else; the server answers like the
+# service does for a caller with no credentials: /health is public, every other route is 401.
+# They check the SDK side only (typed error, no credentials sent). The service-side property, that
+# the real app refuses add and search without credentials, is smart-memory-service
+# tests/security/test_sdk_requires_auth_route.py (fix r1, review r1 M1).
+class _NoAuthServiceHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    health_status = 200
+
+    def _reply(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length:
+            self.rfile.read(length)
+        self.server.seen.append(
+            (self.command, self.path, self.headers.get("Authorization"))
+        )
+        if self.path == "/health":
+            status, body = self.server.health_status, {"status": "ok"}
+        else:
+            status, body = 401, {"detail": "Not authenticated"}
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    do_GET = do_POST = _reply
+
+    def log_message(self, *args):
+        pass
 
 
-@pytest.mark.integration
-def test_add_memory_requires_auth(service_available):
-    """Test that add memory requires authentication"""
-    client = SmartMemoryClient("http://localhost:9001")
-    with pytest.raises(SmartMemoryClientError):
-        client.add("Test memory")
+@pytest.fixture()
+def no_auth_service(monkeypatch):
+    for name in (
+        "SMARTMEMORY_API_KEY",
+        "SMARTMEMORY_TOKEN",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _NoAuthServiceHandler)
+    srv.daemon_threads = True
+    srv.seen = []
+    srv.health_status = 200
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield srv
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=5)
 
 
-@pytest.mark.integration
-def test_search_requires_auth(service_available):
-    """Test that search requires authentication"""
-    client = SmartMemoryClient("http://localhost:9001")
-    with pytest.raises(SmartMemoryClientError):
-        client.search("test")
+def _url(srv):
+    host, port = srv.server_address
+    return f"http://{host}:{port}"
+
+
+def test_health_check(no_auth_service):
+    """A 200 from /health is healthy; a 503 raises instead of reading as healthy."""
+    with SmartMemoryClient(_url(no_auth_service)) as client:
+        assert client.health_check() == {"status": "healthy"}
+        no_auth_service.health_status = 503
+        with pytest.raises(SmartMemoryClientError, match="Health check failed"):
+            client.health_check()
+    assert [p for _, p, _ in no_auth_service.seen] == ["/health", "/health"]
+
+
+def test_add_memory_requires_auth(no_auth_service):
+    """add() with no credentials reaches the service and its 401 is the typed permission error."""
+    with SmartMemoryClient(_url(no_auth_service)) as client:
+        with pytest.raises(SmartMemoryPermissionError) as exc:
+            client.add("Test memory")
+    assert exc.value.status_code == 401
+    assert no_auth_service.seen and all(
+        auth is None for _, _, auth in no_auth_service.seen
+    )
+    assert {m for m, _, _ in no_auth_service.seen} == {"POST"}
+
+
+def test_search_requires_auth(no_auth_service):
+    """search() with no credentials reaches the service and its 401 is the typed permission error."""
+    with SmartMemoryClient(_url(no_auth_service)) as client:
+        with pytest.raises(SmartMemoryPermissionError) as exc:
+            client.search("test")
+    assert exc.value.status_code == 401
+    assert no_auth_service.seen and all(
+        auth is None for _, _, auth in no_auth_service.seen
+    )

@@ -1,0 +1,95 @@
+{
+  "_about": "Prepared public waits for the save-then-read units still deferred to their owner unit. Kept from the retired census fixture (TEST-MCP-CLIENT-BOARD-TRIAGE-1 fix r1); tests/test_prepared_waits.py runs each one.",
+  "deferred": [
+    {
+      "key": "tests/integration/test_crud_golden.py::TestCRUDGoldenFlow.test_add_get_delete_flow",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_get(client, item_id), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_crud_golden.py:31",
+        "tests/integration/test_crud_golden.py:37"
+      ]
+    },
+    {
+      "key": "tests/integration/test_crud_golden.py::TestCRUDGoldenFlow.test_add_search_flow_with_pipeline",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_search(client, unique_id, item_id, top_k=10), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_crud_golden.py:66",
+        "tests/integration/test_crud_golden.py:70"
+      ]
+    },
+    {
+      "key": "tests/integration/test_crud_golden.py::TestCRUDGoldenFlow.test_add_with_metadata",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_get(client, item_id), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_crud_golden.py:90",
+        "tests/integration/test_crud_golden.py:96"
+      ]
+    },
+    {
+      "key": "tests/integration/test_crud_golden.py::TestCRUDGoldenFlow.test_search_with_filters",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_search(client, unique_id, semantic_id, memory_type=\"semantic\"), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_crud_golden.py:127",
+        "tests/integration/test_crud_golden.py:138"
+      ]
+    },
+    {
+      "key": "tests/integration/test_graph_operations.py::TestGraphOperationsFlow.test_link_and_get_neighbors",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_get(client, self.target_id), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_graph_operations.py:34",
+        "tests/integration/test_graph_operations.py:60"
+      ]
+    },
+    {
+      "key": "tests/integration/test_graph_operations.py::TestZettelkastenOperations.test_backlinks_and_forward_links",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_get(client, self.note2_id), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_graph_operations.py:139",
+        "tests/integration/test_graph_operations.py:161"
+      ]
+    },
+    {
+      "key": "tests/integration/test_graph_operations.py::TestZettelkastenOperations.test_get_connections",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_get(client, self.note2_id), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_graph_operations.py:139",
+        "tests/integration/test_graph_operations.py:175"
+      ]
+    },
+    {
+      "key": "tests/integration/test_local_service_fixture.py::test_owned_local_service_roundtrip",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_get(client, item_id), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_local_service_fixture.py:17",
+        "tests/integration/test_local_service_fixture.py:19"
+      ]
+    },
+    {
+      "key": "tests/integration/test_search_citations_roundtrip.py::TestSearchCitationRoundTrip.test_search_cite_false_leaves_last_citations_empty",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_search(client, f\"sdk no-cite roundtrip {tag}\", item_id, top_k=5), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_search_citations_roundtrip.py:53",
+        "tests/integration/test_search_citations_roundtrip.py:59"
+      ]
+    },
+    {
+      "key": "tests/integration/test_search_citations_roundtrip.py::TestSearchCitationRoundTrip.test_search_cite_true_populates_last_citations",
+      "owner": "C-01.activate.save.hosted-adapters",
+      "prepared": "await_public(observe_search(client, f\"sdk citation roundtrip {tag}\", item_id, top_k=10, cite=True), wait=\"stored\", deadline_s=30.0)",
+      "where": [
+        "tests/integration/test_search_citations_roundtrip.py:26",
+        "tests/integration/test_search_citations_roundtrip.py:32"
+      ]
+    }
+  ]
+}

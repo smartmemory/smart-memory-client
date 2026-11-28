@@ -1,5 +1,13 @@
 ## 2.0.9
 
+## Unreleased - TEST-MCP-CLIENT-BOARD-TRIAGE-1 (tests only, 2026-11-28)
+
+- Removed the save-then-read census (`tests/test_save_then_read_census.py`, `scripts/save_then_read_census.py`, `tests/data/save_then_read_census.json`): a census over this repo's own tests, red since before TEST-TEARDOWN-1. The prepared waits stay covered by `tests/test_public_wait.py`. Same change in smart-memory-mcp.
+- `test_client_conn_reuse.py`: the loopback server fixture clears proxy settings and sets `NO_PROXY` for 127.0.0.1. A proxy (environment or macOS system settings) opened one upstream connection per call, so the reuse rows were red although the SDK reused its connection. The rows still fail on a client that opens a connection per call.
+- `test_client.py`: `test_health_check`, `test_add_memory_requires_auth` and `test_search_requires_auth` run on a real loopback HTTP server instead of a live service on localhost:9001, so they no longer skip. The auth rows now assert the typed `SmartMemoryPermissionError` with status 401 and that no credentials were sent.
+- Moved `tests/integration/test_decision_history_cursor_walk.py` (note H2, skipped without a seed file nothing wrote) to smart-memory-service `tests/security/test_decision_history_cursor_notes_route.py::TestHistoryCursorNotes::test_h2_client_cursor_walk_returns_all_six_once_in_order`.
+- Fix r1 (review r1): `test_add_memory_requires_auth` / `test_search_requires_auth` name their real-service cover, smart-memory-service `tests/security/test_sdk_requires_auth_route.py`. New `tests/test_prepared_waits.py` keeps the census's prepared-wait check (body unchanged) over the deferred rows, now in `tests/data/prepared_waits.json`.
+
 ## Unreleased
 
 - `ask` documents two new response fields from the hosted API (SAME-ANSWER-U4): `decision`, the current decision that matches the question (rule, what it replaced, the reason), and `lanes_failed`, the search lanes that failed for the answer.
