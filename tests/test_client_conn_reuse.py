@@ -58,7 +58,17 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @pytest.fixture()
-def server():
+def server(monkeypatch):
+    # httpx reads proxies from the environment and, on macOS, from the system settings
+    # (urllib getproxies). A proxy opens a new upstream connection per request, so the
+    # counting server saw one accept per call although the SDK reused its pooled
+    # connection (TEST-MCP-CLIENT-BOARD-TRIAGE-1). Loopback goes direct; a set NO_PROXY
+    # also makes urllib skip the macOS system settings.
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
     srv = _CountingServer()
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
