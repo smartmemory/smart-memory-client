@@ -284,7 +284,11 @@ class DecisionConflictError(SmartMemoryValidationError):
 
     @property
     def conflicts(self) -> list:
-        return [dict(rule) for rule in self._wire().get("conflicts") or [] if isinstance(rule, dict)]
+        return [
+            dict(rule)
+            for rule in self._wire().get("conflicts") or []
+            if isinstance(rule, dict)
+        ]
 
     @property
     def choices(self) -> list:

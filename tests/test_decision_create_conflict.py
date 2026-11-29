@@ -60,13 +60,22 @@ class _Handler(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def client(monkeypatch):
-    for key in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"):
+    for key in (
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "ALL_PROXY",
+        "all_proxy",
+    ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     SEEN.clear()
     srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    c = SmartMemoryClient(base_url=f"http://127.0.0.1:{srv.server_port}", team_id="t", api_key="k")
+    c = SmartMemoryClient(
+        base_url=f"http://127.0.0.1:{srv.server_port}", team_id="t", api_key="k"
+    )
     c._client.close()
     c._client = httpx.Client(trust_env=False)
     yield c
@@ -94,7 +103,9 @@ def test_a_string_choice_is_sent_as_an_object_and_the_second_call_succeeds(clien
 def test_keep_both_scope_is_passed_through(client):
     client.create_decision(
         "Invoices are sent weekly.",
-        conflict_choices={"dec_monthly": {"choice": "keep_both", "scope": "EU customers"}},
+        conflict_choices={
+            "dec_monthly": {"choice": "keep_both", "scope": "EU customers"}
+        },
     )
     assert SEEN[0]["conflict_choices"] == {
         "dec_monthly": {"choice": "keep_both", "scope": "EU customers"}
