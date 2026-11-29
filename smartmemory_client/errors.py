@@ -264,3 +264,32 @@ class DecisionHistoryProtectedError(SmartMemoryValidationError):
     written; use the decision calls (``/memory/decisions/...``) instead. Never retried."""
 
     error_code = "decision_history_protected"
+
+
+class DecisionConflictError(SmartMemoryValidationError):
+    """HTTP 409 ``decision_conflict`` from ``create_decision``: the new decision contradicts rules in force and was
+    NOT recorded (DECISION-CREATE-CONFLICT-CHECK-ALL-PATHS-1).
+
+    ``conflicts`` is the list of rules it contradicts, each ``{id, content, kind, why?, dropped?}`` (``kind`` is
+    ``replaces`` or ``clash``). ``choices`` is what the caller may answer (``replace``, ``keep_both``, ``cancel``).
+    Call ``create_decision`` again with the same content and ``conflict_choices={rule_id: "replace"}`` (or
+    ``{rule_id: {"choice": "keep_both", "scope": "..."}}``, or ``"cancel"``). A choice set that does not name exactly
+    the rules found now is refused with a fresh 409.
+    """
+
+    error_code = "decision_conflict"
+
+    def _wire(self) -> dict:
+        return _conflict_wire(self)
+
+    @property
+    def conflicts(self) -> list:
+        return [dict(rule) for rule in self._wire().get("conflicts") or [] if isinstance(rule, dict)]
+
+    @property
+    def choices(self) -> list:
+        return list(self._wire().get("choices") or [])
+
+    @property
+    def message(self) -> str:
+        return str(self._wire().get("message") or "")

@@ -57,6 +57,7 @@ from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes
     SmartMemoryRoutingConflictError,
     RecallConflictError,
     ConflictCheckUndecidedError,
+    DecisionConflictError,
     SmartMemoryServerError,
     SmartMemoryTransportError,
     SmartMemoryValidationError,
@@ -156,6 +157,12 @@ def _exception_for_status(
             return ConflictCheckUndecidedError
         if _body_error_code(detail) == DecisionHistoryProtectedError.error_code:
             return DecisionHistoryProtectedError
+        if (
+            isinstance(wire, dict)
+            and isinstance(wire.get("detail"), dict)
+            and wire["detail"].get("error_code") == DecisionConflictError.error_code
+        ):
+            return DecisionConflictError
     if status == 429:
         return SmartMemoryRateLimitError
     if status == 404:
@@ -5420,8 +5427,15 @@ class SmartMemoryClient:
         scope_go_lives: Optional[List[Dict[str, Any]]] = None,
         decided_by: Optional[str] = None,
         recommended_by: Optional[str] = None,
+        conflict_choices: Optional[Dict[str, Union[str, Dict[str, Any]]]] = None,
     ) -> Dict[str, Any]:
         """Create a new decision with provenance tracking.
+
+        The service checks the new text against the rules in force first. A contradiction raises
+        ``DecisionConflictError`` (409) and stores nothing: read ``.conflicts`` and ``.choices``, then call again with
+        ``conflict_choices={rule_id: "replace" | "keep_both" | "cancel"}`` naming exactly the rules it listed.
+        ``keep_both`` on a ``clash`` needs ``{"choice": "keep_both", "scope": "where the new rule applies"}``; at most
+        one ``replace``. Leaving ``conflict_choices`` out never skips the check.
 
         ``scope_go_lives`` carries a schedule of ``{scope, valid_from}`` entries.
         Site-only activation keeps the predecessor available to other sites.
@@ -5472,6 +5486,11 @@ class SmartMemoryClient:
             body["agent_id"] = agent_id
         body.update(_stated_by(decided_by, recommended_by))
         body.update(_scoped_options(scope_go_lives=scope_go_lives))
+        if conflict_choices is not None:
+            body["conflict_choices"] = {
+                rule_id: ({"choice": c} if isinstance(c, str) else dict(c))
+                for rule_id, c in conflict_choices.items()
+            }
         return self._request("POST", "/memory/decisions/create", json_body=body)
 
     def create_opinion(
