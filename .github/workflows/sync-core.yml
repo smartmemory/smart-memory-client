@@ -1,17 +1,35 @@
-# Manual only (workflow_dispatch). Prod deploys and releases use the scripts in the repo/runbook. Owner decision 2026-10-09.
+# Automatic again (OPS-RELEASE-SYNC-VERSIONS-1). The 2026-10-09 manual-only decision is
+# lifted for this workflow by the owner, 2026-12-01: "SDK version, service, common, web should
+# all sync to the core version when they publish" and "ok github actions are back, I've been
+# paying for github actually for a couple months".
+#
+# What it does: smart-memory-core/scripts/release.sh fires repository_dispatch 'core-released'
+# with client_payload.version after a successful PyPI upload; this workflow copies that version
+# into this repo's version files, adds a CHANGELOG heading, and pushes ONE commit to main.
+# What it never does: publish to npm or PyPI, create a GitHub release or tag, dispatch another
+# workflow or repo, or deploy. Those steps (present before 2026-10-09) were removed; publishing
+# stays the manual step it is today, and scripts/check-version.sh refuses a publish whose
+# version differs from core's.
+# The push uses secrets.GH_PAT (branch protection). A PAT push DOES trigger this repo's
+# `on: push` workflows; on 2026-12-01 every workflow here is workflow_dispatch only. Do not
+# add an `on: push` trigger to a publish or deploy workflow without re-reading this one.
 name: Sync to core release
 
-# The SDK joined the unified product line: core's VERSION is the single source of
-# truth and this package COPIES it verbatim on every core release, then ships at
-# that number. (The SDK does not pin or import core — it just tracks the shared
-# product version so all five packages always carry the identical number.)
+# core's VERSION is the single source of truth; this package COPIES it verbatim.
 on:
+  repository_dispatch:
+    types: [core-released]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Product version to copy (e.g. 1.4.25)'
+        description: 'Product version to copy (core VERSION, e.g. 2.0.17)'
         required: true
         type: string
+      dry_run:
+        description: 'Show the change only: no commit, no push'
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
   group: sync-core
@@ -26,79 +44,79 @@ jobs:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          # PAT so the release we create triggers publish.yml.
           token: ${{ secrets.GH_PAT }}
           fetch-depth: 0
 
-      - name: Copy product version into VERSION
+      - name: Copy product version into the version files
         id: bump
         env:
           PRODUCT_VERSION: ${{ github.event.client_payload.version || github.event.inputs.version }}
+          PIN_CORE: '0'
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import os, re, pathlib, sys
+
           v = os.environ["PRODUCT_VERSION"].strip()
           if not re.fullmatch(r"\d+\.\d+\.\d+", v):
               sys.exit(f"::error::Bad version '{v}'")
-          pathlib.Path("VERSION").write_text(v)
+          key = lambda s: tuple(int(x) for x in s.split("."))
+
+          vf = pathlib.Path("VERSION")
+          cur = vf.read_text().strip() if vf.exists() else ""
+          if re.fullmatch(r"\d+\.\d+\.\d+", cur) and key(cur) > key(v):
+              sys.exit(f"::error::Refusing to move VERSION back from {cur} to {v}")
+          vf.write_text(v + "\n")
+
+          pj = pathlib.Path("package.json")
+          if pj.exists():
+              text, n = re.subn(r'^(  "version":\s*")[^"]*(")', rf'\g<1>{v}\g<2>',
+                                pj.read_text(), count=1, flags=re.M)
+              if n != 1:
+                  sys.exit("::error::package.json has no top-level \"version\" line")
+              pj.write_text(text)
+
+          if os.environ.get("PIN_CORE") == "1":
+              pp = pathlib.Path("pyproject.toml")
+              pin_re = re.compile(r'(["\'])smartmemory-core(\[[^\]]*\])?[><=!~ ]*[0-9][^"\']*\1')
+              text, n = pin_re.subn(lambda m: f'{m.group(1)}smartmemory-core{m.group(2) or ""}=={v}{m.group(1)}',
+                                    pp.read_text())
+              if n != 1:
+                  sys.exit(f"::error::Expected exactly 1 core requirement, patched {n}")
+              pp.write_text(text)
+
           cl = pathlib.Path("CHANGELOG.md")
-          if cl.exists():
-              c = cl.read_text()
-              entry = (f"\n### Changed (auto, lockstep) — track product version {v} ({v})\n"
-                       f"- Version copied from the smartmemory-core release (single-source lockstep).\n")
-              if "## [Unreleased]" in c:
-                  cl.write_text(c.replace("## [Unreleased]", "## [Unreleased]" + entry, 1))
+          c = cl.read_text() if cl.exists() else ""
+          if not re.search(rf"^## \[?{re.escape(v)}\]?(\s|$)", c, flags=re.M):
+              cl.write_text(f"## {v}\n\n- Version copied from the smartmemory-core {v} release "
+                            f"(single-source lockstep).\n\n" + c)
+
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"version={v}\n")
-          print(f"smartmemory-client -> {v} (copied)")
+          print(f"{pathlib.Path.cwd().name} -> {v} (copied)")
           PY
+          git diff --stat
 
-      - name: Commit, push, release, publish
+      - name: Commit and push the version (no publish)
         env:
-          GH_TOKEN: ${{ secrets.GH_PAT }}
           V: ${{ steps.bump.outputs.version }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
           set -euo pipefail
           git config user.name "smartmem-dev[bot]"
           git config user.email "smartmem-dev@users.noreply.github.com"
           if git diff --quiet; then
             echo "Already at $V; no version commit needed."
-          else
-            git add -A
-            git commit -m "chore(version): track product version $V (single-source lockstep)"
-            git push origin HEAD:main
+            exit 0
           fi
-
-          if gh release view "v$V" >/dev/null 2>&1; then
-            echo "Release v$V already exists."
-          else
-            gh release create "v$V" --title "v$V" --notes "Unified product release $V."
+          if [ "$DRY_RUN" = "true" ]; then
+            git diff
+            echo "Dry run: not committing or pushing $V."
+            exit 0
           fi
-
-          # Reruns must repair missing artifacts even when VERSION already matched.
-          gh workflow run publish.yml --ref "v$V"
-          echo "✅ Ensured smartmemory-client v$V release and dispatched publish.yml."
-
-      # Maya builds core AND client from source checkouts at their default-branch
-      # HEAD, so she only picks up a core release when her deploy runs again.
-      # Dispatching from here rather than from core is the point: this step runs
-      # only after client's version commit is confirmed pushed to main, so Maya's
-      # checkout cannot race it. Deliberately NOT `if: always()` — the step above
-      # both pushes the commit and triggers publish, so firing on failure could
-      # redeploy Maya against a main that never received the commit, which is the
-      # exact race this trigger exists to close.
-      - name: Dispatch client-released to Maya
-        env:
-          GH_TOKEN: ${{ secrets.GH_PAT }}
-          V: ${{ steps.bump.outputs.version }}
-        run: |
-          set -euo pipefail
-          if [ -z "${V:-}" ]; then
-            echo "::error::No version from bump step; refusing to dispatch to Maya."
-            exit 1
-          fi
-          echo "→ client-released v$V → smartmemory/maya"
-          gh api "repos/smartmemory/maya/dispatches" \
-            -f event_type=client-released \
-            -f "client_payload[version]=$V"
+          for f in VERSION package.json pyproject.toml CHANGELOG.md; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
+          git commit -m "chore(version): track product version $V (single-source lockstep)"
+          git push origin HEAD:main
+          echo "Pushed version $V. Publishing is a separate manual step."

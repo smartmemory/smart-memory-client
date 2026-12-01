@@ -52,6 +52,18 @@ jobs:
           print(f"Publishing smartmemory-client {version} from this ref without committing VERSION")
           PY
       
+      - name: Refuse a version that differs from core's (OPS-RELEASE-SYNC-VERSIONS-1)
+        if: github.event.inputs.version == ''
+        run: |
+          set -euo pipefail
+          # core's released version, read from public PyPI (no credential).
+          CORE_VERSION="$(curl -fsS https://pypi.org/pypi/smartmemory-core/json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])')"
+          bash scripts/check-version.sh "$CORE_VERSION"
+
+      - name: Note the skipped version check on a reconciliation run
+        if: github.event.inputs.version != ''
+        run: echo "::warning::Version override ${{ github.event.inputs.version }} (artifact reconciliation); core version check skipped."
+
       - name: Build package
         run: python -m build
       

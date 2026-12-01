@@ -1,3 +1,7 @@
+## Unreleased - Every package carries core's version again (OPS-RELEASE-SYNC-VERSIONS-1, 2026-12-01)
+
+- `sync-core.yml` runs again on core's `core-released` dispatch and only commits the version (VERSION, CHANGELOG heading); the GitHub release, PyPI publish dispatch and Maya dispatch it had are removed. New `scripts/check-version.sh` refuses a version that differs from core's; `publish.yml` runs it before publishing (skipped with a warning on a reconciliation override).
+
 ## 2.0.11
 
 ## Unreleased - BUG-ASK-LIMIT1-SOURCE-NOTE-OUTRANKS-DECISION-1
