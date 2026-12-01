@@ -86,6 +86,32 @@ class TestAsk:
         }
 
     @patch("httpx.Client.request")
+    def test_dated_decision_block_keeps_its_day(
+        self, mock_request: MagicMock, client: SmartMemoryClient
+    ):
+        """BUG-ASK-LIMIT1-SOURCE-NOTE-OUTRANKS-DECISION-1: on a question about one day the
+        decision is the one in force then (``in_force_on``, ``status`` superseded); the
+        client hands it back untouched."""
+        decision = {
+            "decision_id": "d_cap30",
+            "content": "Enrolment cap of 30 per site.",
+            "status": "superseded",
+            "effective_at": "2025-12-03",
+            "replaced": [],
+            "reason": "",
+            "match": "meaning",
+            "rationale": "",
+            "in_force_on": "2026-01-01",
+        }
+        mock_request.return_value = _build_response(
+            200, json_data={**ASK_RESPONSE, "decision": decision}
+        )
+
+        result = client.ask("What was our enrolment cap on 1 January 2026?")
+
+        assert result["decision"] == decision
+
+    @patch("httpx.Client.request")
     def test_limit_is_forwarded(
         self, mock_request: MagicMock, client: SmartMemoryClient
     ):
