@@ -122,6 +122,7 @@ class TestAsk:
             "answer_lead": "No decision is recorded on this.",
             "related_decisions": [{"id": "dec_log", "text": "Deviation logging, v1.1"}],
             "related_notes": [],
+            "answer_notice": "A suggested rule is waiting for confirmation: Weekend visits need sign-off.",
         }
         mock_request.return_value = _build_response(
             200, json_data={**ASK_RESPONSE, **related}

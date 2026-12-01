@@ -6990,7 +6990,8 @@ class SmartMemoryClient:
             "replaced": [{"decision_id", "content", "reason"}], "reason", "match",
             "rationale", "in_force_on"?} | None,
             "lanes_failed": [str], "answer_lead": str | None,
-            "related_decisions": [{"id", "text"}], "related_notes": [{"id", "text"}]}``
+            "related_decisions": [{"id", "text"}], "related_notes": [{"id", "text"}],
+            "answer_notice": str | None}``
             — see the DIST-LITE-9 ask contract. Relation rows carry both display
             labels and graph node ids, so a UI can focus the edge that was used.
             ``used_evidence_ids`` are the evidence ids the answer cites, in
@@ -7015,6 +7016,9 @@ class SmartMemoryClient:
             decisions and notes the ``answer`` string quotes, same order, and
             ``answer_lead`` is its opening sentence; empty lists and None otherwise,
             and absent from Lite and older servers.
+            ``answer_notice`` (same unit) holds any lines added to the end of
+            ``answer`` after it was composed (a waiting suggested rule), shown
+            below the lists; None when nothing was added.
 
         Raises:
             SmartMemoryValidationError: blank question or an out-of-range limit.

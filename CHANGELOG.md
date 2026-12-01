@@ -2,6 +2,7 @@
 
 - `SmartMemoryClient.ask` passes `answer_lead`, `related_decisions` and `related_notes` (`[{"id", "text"}]`) through from the hosted response; the docstring describes them. `answer` is unchanged.
 - test: `tests/test_ask.py`.
+- fix r1: the docstring describes `answer_notice` (lines appended to `answer` after composition).
 
 ## Unreleased - Every package carries core's version again (OPS-RELEASE-SYNC-VERSIONS-1, 2026-12-01)
 
