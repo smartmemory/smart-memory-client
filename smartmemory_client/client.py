@@ -2255,7 +2255,11 @@ class SmartMemoryClient:
         cached = self._graph_full_cache.get(key)
         headers = {"If-None-Match": cached[0]} if cached else None
         response = self._request(
-            "GET", "/memory/graph/full", params=params, headers=headers, return_response=True
+            "GET",
+            "/memory/graph/full",
+            params=params,
+            headers=headers,
+            return_response=True,
         )
         if response.status_code == 304 and cached:
             return copy.deepcopy(cached[1])
