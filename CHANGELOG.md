@@ -1,3 +1,8 @@
+## Unreleased - `ask()` documents the related decisions and notes lists (DEMO-1204-ASK-RELATED-LISTS-1, 2026-12-02)
+
+- `SmartMemoryClient.ask` passes `answer_lead`, `related_decisions` and `related_notes` (`[{"id", "text"}]`) through from the hosted response; the docstring describes them. `answer` is unchanged.
+- test: `tests/test_ask.py`.
+
 ## Unreleased - Every package carries core's version again (OPS-RELEASE-SYNC-VERSIONS-1, 2026-12-01)
 
 - `sync-core.yml` runs again on core's `core-released` dispatch and only commits the version (VERSION, CHANGELOG heading); the GitHub release, PyPI publish dispatch and Maya dispatch it had are removed. New `scripts/check-version.sh` refuses a version that differs from core's; `publish.yml` runs it before publishing (skipped with a warning on a reconciliation override).

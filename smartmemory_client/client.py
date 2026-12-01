@@ -6989,7 +6989,8 @@ class SmartMemoryClient:
             "decision": {"decision_id", "content", "status", "effective_at",
             "replaced": [{"decision_id", "content", "reason"}], "reason", "match",
             "rationale", "in_force_on"?} | None,
-            "lanes_failed": [str]}``
+            "lanes_failed": [str], "answer_lead": str | None,
+            "related_decisions": [{"id", "text"}], "related_notes": [{"id", "text"}]}``
             — see the DIST-LITE-9 ask contract. Relation rows carry both display
             labels and graph node ids, so a UI can focus the edge that was used.
             ``used_evidence_ids`` are the evidence ids the answer cites, in
@@ -7008,6 +7009,12 @@ class SmartMemoryClient:
             when none). ``lanes_failed`` names the search
             lanes that failed for this answer (``decision-match`` when the
             decision match could not be read); non-empty means it may be partial.
+            ``related_decisions`` and ``related_notes`` (hosted,
+            DEMO-1204-ASK-RELATED-LISTS-1) are ``[{"id", "text"}]``: when no decision
+            is recorded (``answers.no_decision = strict``) they hold the related
+            decisions and notes the ``answer`` string quotes, same order, and
+            ``answer_lead`` is its opening sentence; empty lists and None otherwise,
+            and absent from Lite and older servers.
 
         Raises:
             SmartMemoryValidationError: blank question or an out-of-range limit.

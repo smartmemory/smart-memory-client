@@ -112,6 +112,26 @@ class TestAsk:
         assert result["decision"] == decision
 
     @patch("httpx.Client.request")
+    def test_related_lists_pass_through_beside_the_answer(
+        self, mock_request: MagicMock, client: SmartMemoryClient
+    ):
+        """DEMO-1204-ASK-RELATED-LISTS-1: the related decisions and notes come back as
+        lists, untouched, beside the unchanged answer string."""
+        related = {
+            "answer": 'No decision is recorded on this. Related decisions: "Deviation logging, v1.1" [dec_log].',
+            "answer_lead": "No decision is recorded on this.",
+            "related_decisions": [{"id": "dec_log", "text": "Deviation logging, v1.1"}],
+            "related_notes": [],
+        }
+        mock_request.return_value = _build_response(
+            200, json_data={**ASK_RESPONSE, **related}
+        )
+
+        result = client.ask("What's the visit window on weekends?")
+
+        assert {key: result[key] for key in related} == related
+
+    @patch("httpx.Client.request")
     def test_limit_is_forwarded(
         self, mock_request: MagicMock, client: SmartMemoryClient
     ):
