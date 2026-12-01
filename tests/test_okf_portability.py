@@ -116,3 +116,25 @@ def test_background_import_and_job_status(mock_request):
         assert (method, url) == ("GET", f"{BASE_URL}/memory/okf/jobs/okf-import-1")
     finally:
         client.close()
+
+
+@patch("httpx.Client.request")
+def test_import_okf_carry_loosened_settings_sends_the_flag(mock_request):
+    """IMPORT-CARRY-LOOSENED-SETTINGS-1: the flag is sent only when asked, alongside background."""
+    mock_request.return_value = _response(payload={"imported": 0})
+
+    client = _client()
+    try:
+        client.import_okf(ARCHIVE, carry_loosened_settings=True)
+        assert mock_request.call_args.kwargs["params"] == {
+            "carry_loosened_settings": "true"
+        }
+        client.import_okf(ARCHIVE, background=True, carry_loosened_settings=True)
+        assert mock_request.call_args.kwargs["params"] == {
+            "background": "true",
+            "carry_loosened_settings": "true",
+        }
+        client.import_okf(ARCHIVE)
+        assert mock_request.call_args.kwargs["params"] is None
+    finally:
+        client.close()

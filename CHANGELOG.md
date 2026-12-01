@@ -1,3 +1,7 @@
+## Unreleased - IMPORT-CARRY-LOOSENED-SETTINGS-1 (2026-12-02)
+
+- `import_okf(archive, carry_loosened_settings=True)` sends `carry_loosened_settings=true`. The server honours it only for an API key with the `admin:settings` scope importing an export of its own account; otherwise each loosening setting stays named in `settings.not_applied` with the reason. `settings.carry_loosened` reports `requested`, `honoured`, `why_not`. Off by default. Test: `tests/test_okf_portability.py`.
+
 ## Unreleased - Every package carries core's version again (OPS-RELEASE-SYNC-VERSIONS-1, 2026-12-01)
 
 - `sync-core.yml` runs again on core's `core-released` dispatch and only commits the version (VERSION, CHANGELOG heading); the GitHub release, PyPI publish dispatch and Maya dispatch it had are removed. New `scripts/check-version.sh` refuses a version that differs from core's; `publish.yml` runs it before publishing (skipped with a warning on a reconciliation override).

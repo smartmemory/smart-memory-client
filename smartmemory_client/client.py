@@ -6819,7 +6819,13 @@ class SmartMemoryClient:
         )
         return response.content
 
-    def import_okf(self, archive: bytes, *, background: bool = False) -> dict:
+    def import_okf(
+        self,
+        archive: bytes,
+        *,
+        background: bool = False,
+        carry_loosened_settings: bool = False,
+    ) -> dict:
         """Import a gzipped OKF bundle into this workspace.
 
         The import merges into what is already there (BUG-EXPORT-CLEAR-IMPORT-DUPLICATE-DECISIONS-1). The result adds
@@ -6829,11 +6835,22 @@ class SmartMemoryClient:
 
         ``background=True`` (BUG-OKF-IMPORT-SLOW-1) answers at once with ``run_id``, ``status``, ``total`` and
         ``deadline_at`` and writes in the background; read progress and the result with ``okf_import_job(run_id)``.
+
+        ``carry_loosened_settings=True`` (IMPORT-CARRY-LOOSENED-SETTINGS-1) asks to carry the file's settings that
+        loosen (for example ``review.supersession = retire``). The server honours it only for an API key with the
+        ``admin:settings`` scope importing an export of its own account; otherwise each such setting is named in
+        ``settings.not_applied`` with the reason. ``settings.carry_loosened`` reports ``requested``, ``honoured`` and
+        ``why_not``.
         """
+        params = {}
+        if background:
+            params["background"] = "true"
+        if carry_loosened_settings:
+            params["carry_loosened_settings"] = "true"
         return self._request(
             "POST",
             "/memory/okf/import",
-            params={"background": "true"} if background else None,
+            params=params or None,
             files={
                 "file": (
                     "smartmemory-okf-import.tar.gz",
