@@ -40,11 +40,25 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # A manual run is a dry run unless dry_run=false; repository_dispatch is never a dry run.
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
-      - name: Checkout
+      # The version commit is always made on main and only main (review r1 M3): a manual run
+      # from another branch may only dry-run, and is refused before any write credential.
+      - name: Refuse a pushing run from a branch other than main
+        if: github.ref != 'refs/heads/main' && env.DRY_RUN != 'true'
+        run: |
+          echo "::error::sync-core may push only when run from main (ref is ${GITHUB_REF}); use dry_run=true elsewhere."
+          exit 1
+
+      - name: Checkout main
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          token: ${{ secrets.GH_PAT }}
+          ref: main
+          # dry run: read-only job token; push run: GH_PAT (branch protection).
+          token: ${{ env.DRY_RUN == 'true' && github.token || secrets.GH_PAT }}
+          persist-credentials: ${{ env.DRY_RUN != 'true' }}
           fetch-depth: 0
 
       - name: Copy product version into the version files
@@ -97,10 +111,24 @@ jobs:
           PY
           git diff --stat
 
+      # The PAT push starts any `on: push` workflow on main. Refuse it unless every deploy and
+      # publish workflow on main is workflow_dispatch only and no other workflow calls one. The
+      # checker comes from this run's own commit (GITHUB_SHA), the tree checked is main.
+      - name: No-auto-deploy guard on main
+        run: |
+          set -euo pipefail
+          git show "${GITHUB_SHA}:scripts/check-workflow-triggers.sh" > "${RUNNER_TEMP}/cwt.sh"
+          if bash "${RUNNER_TEMP}/cwt.sh" .; then exit 0; fi
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::warning::No-auto-deploy guard failed on main; a push run would be refused."
+            exit 0
+          fi
+          echo "::error::No-auto-deploy guard failed on main; not pushing."
+          exit 1
+
       - name: Commit and push the version (no publish)
         env:
           V: ${{ steps.bump.outputs.version }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
           set -euo pipefail
           git config user.name "smartmem-dev[bot]"
@@ -118,5 +146,16 @@ jobs:
             if [ -f "$f" ]; then git add "$f"; fi
           done
           git commit -m "chore(version): track product version $V (single-source lockstep)"
+          # Exactly one commit on top of origin/main, touching only the version files.
+          git fetch -q origin main
+          if [ "$(git rev-parse HEAD~1)" != "$(git rev-parse origin/main)" ]; then
+            echo "::error::Version commit is not exactly one commit on origin/main; not pushing."
+            exit 1
+          fi
+          extra="$(git diff --name-only HEAD~1 HEAD | grep -vxE 'VERSION|package.json|pyproject.toml|CHANGELOG.md' || true)"
+          if [ -n "$extra" ]; then
+            echo "::error::Version commit touches other files: $extra"
+            exit 1
+          fi
           git push origin HEAD:main
           echo "Pushed version $V. Publishing is a separate manual step."
