@@ -12,6 +12,7 @@ Features:
 For more information, see: https://github.com/smartmemory/smart-memory-client
 """
 
+import copy
 import json
 import logging
 import os
@@ -408,6 +409,8 @@ class SmartMemoryClient:
         # / httpx.get calls never passed verify=, so verify_ssl was dead config.
         self._request_id_provider = request_id_provider
         self._on_remote_call = on_remote_call
+        # GRAPH-REFRESH-NOT-FULL-1: the last graph/full body and its ETag, keyed by (base_url, workspace, limit).
+        self._graph_full_cache: Dict[Any, Any] = {}
         self._client = httpx.Client(
             verify=verify_ssl,
             timeout=timeout,
@@ -2246,7 +2249,23 @@ class SmartMemoryClient:
             Dict with ``nodes``, ``edges``, ``node_count``, and ``edge_count``.
         """
         params = {"limit": limit} if limit is not None else None
-        return self._request("GET", "/memory/graph/full", params=params)
+        # GRAPH-REFRESH-NOT-FULL-1: send back the ETag of the last body for the same request; a 304 means the
+        # graph this caller would get now hashes to that same body, so the kept copy is returned (never stale).
+        key = (self.base_url, self.workspace_id, limit)
+        cached = self._graph_full_cache.get(key)
+        headers = {"If-None-Match": cached[0]} if cached else None
+        response = self._request(
+            "GET", "/memory/graph/full", params=params, headers=headers, return_response=True
+        )
+        if response.status_code == 304 and cached:
+            return copy.deepcopy(cached[1])
+        body = response.json()
+        etag = response.headers.get("etag")
+        if isinstance(etag, str) and etag:
+            self._graph_full_cache = {key: (etag, copy.deepcopy(body))}
+        else:
+            self._graph_full_cache = {}
+        return body
 
     # ------------------------------------------------------------------
     # Vector visibility (WEB-VECTOR-SEARCH-TAB-1, contract: vector-contract.json)
@@ -7038,7 +7057,9 @@ class SmartMemoryClient:
                 url,
                 **request_kwargs,
             )
-            response.raise_for_status()
+            # A 304 is an answer, not an error, for a caller that sent a validator and reads the response itself.
+            if not (return_response and response.status_code == 304):
+                response.raise_for_status()
             if return_response:
                 return response
             if response.status_code == 204:
