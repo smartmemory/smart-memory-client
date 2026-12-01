@@ -6,6 +6,10 @@
 
 ## 2.0.11
 
+## Unreleased - GRAPH-REFRESH-NOT-FULL-1
+
+- `get_graph_full(limit=None)`: sends `If-None-Match` with the ETag of the last body for the same base URL, workspace and limit. On `304 Not Modified` it returns a copy of the kept body, so an unchanged graph costs no body on the wire. Internal `_request(..., return_response=True)` now lets a 304 through instead of raising. Test: `tests/test_graph_api_methods.py`.
+
 ## Unreleased - BUG-ASK-LIMIT1-SOURCE-NOTE-OUTRANKS-DECISION-1
 
 - `ask(...)`: the `decision` block documents `in_force_on` and `rationale`. On a question about one day ("on 1 January 2026") the decision is the one in force on that day, which may have been replaced since: `in_force_on` is that day (YYYY-MM-DD) and `status` may be `superseded`. `in_force_on` is absent on any other question. The client returns the service JSON unchanged. Test: `tests/test_ask.py::TestAsk::test_dated_decision_block_keeps_its_day`.
