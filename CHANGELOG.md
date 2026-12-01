@@ -1,6 +1,8 @@
 ## Unreleased - Every package carries core's version again (OPS-RELEASE-SYNC-VERSIONS-1, 2026-12-01)
 
 - `sync-core.yml` runs again on core's `core-released` dispatch and only commits the version (VERSION, CHANGELOG heading); the GitHub release, PyPI publish dispatch and Maya dispatch it had are removed. New `scripts/check-version.sh` refuses a version that differs from core's; `publish.yml` runs it before publishing (skipped with a warning on a reconciliation override).
+- Review fixes: `sync-core.yml` always works on `main` (a run from another branch may only dry-run) and pushes exactly one version commit; `publish.yml` checks a reconciliation override too (it must be a released core version and the ref must carry it).
+- New `scripts/check-workflow-triggers.sh`: fails if a deploy or publish workflow has any trigger other than `workflow_dispatch`, or another workflow calls or dispatches one; `sync-core.yml` runs it on `main` before its push.
 
 ## 2.0.11
 
