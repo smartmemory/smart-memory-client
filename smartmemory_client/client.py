@@ -6964,7 +6964,8 @@ class SmartMemoryClient:
             "relations": [{"source", "type", "target", "source_id", "target_id"}],
             "used_evidence_ids": [str], "grounded": bool,
             "decision": {"decision_id", "content", "status", "effective_at",
-            "replaced": [{"decision_id", "content", "reason"}], "reason", "match"} | None,
+            "replaced": [{"decision_id", "content", "reason"}], "reason", "match",
+            "rationale", "in_force_on"?} | None,
             "lanes_failed": [str]}``
             — see the DIST-LITE-9 ask contract. Relation rows carry both display
             labels and graph node ids, so a UI can focus the edge that was used.
@@ -6976,7 +6977,12 @@ class SmartMemoryClient:
             ``decision`` (hosted, SAME-ANSWER-U4) is the current decision that
             matches the question, built from the stored record (the rule, what it
             replaced, the recorded reason); it is also evidence item 1, and None
-            when no current decision matches. ``lanes_failed`` names the search
+            when no current decision matches. On a question about one day ("on 1
+            January 2026") it is the decision in force on that day, which may have
+            been replaced since: ``in_force_on`` is that day (YYYY-MM-DD) and
+            ``status`` may be ``superseded``; ``in_force_on`` is absent on any other
+            question. ``rationale`` is the decision's recorded rationale (empty
+            when none). ``lanes_failed`` names the search
             lanes that failed for this answer (``decision-match`` when the
             decision match could not be read); non-empty means it may be partial.
 

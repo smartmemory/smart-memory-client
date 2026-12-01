@@ -1,5 +1,9 @@
 ## 2.0.11
 
+## Unreleased - BUG-ASK-LIMIT1-SOURCE-NOTE-OUTRANKS-DECISION-1
+
+- `ask(...)`: the `decision` block documents `in_force_on` and `rationale`. On a question about one day ("on 1 January 2026") the decision is the one in force on that day, which may have been replaced since: `in_force_on` is that day (YYYY-MM-DD) and `status` may be `superseded`. `in_force_on` is absent on any other question. The client returns the service JSON unchanged. Test: `tests/test_ask.py::TestAsk::test_dated_decision_block_keeps_its_day`.
+
 ## Unreleased - DECISION-CREATE-CONFLICT-CHECK-ALL-PATHS-1
 
 - `create_decision(..., conflict_choices=None)`: the service now checks a new decision against the rules in force. A contradiction raises `DecisionConflictError` (a `SmartMemoryValidationError`, HTTP 409 `decision_conflict`) and stores nothing. `.conflicts` lists the rules (`id`, `content`, `kind` replaces|clash, `why`), `.choices` the answers. Call again with `conflict_choices={rule_id: "replace" | "keep_both" | "cancel"}` (or `{"choice": "keep_both", "scope": "..."}`) naming exactly the rules listed.
