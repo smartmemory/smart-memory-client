@@ -7074,6 +7074,10 @@ class SmartMemoryClient:
             ``done`` when the server ends the stream with an ``error`` event (for example the model failed after the
             facts were sent). After such an error, drop the facts you showed.
 
+        Hide rule: a question already in flight when a workspace is hidden may finish; every question started after
+        the hide is refused. Nothing after the server's final recheck fails open: when it fails, the stream ends with
+        ``error`` (raised here), never ``done``. Facts already received are not recalled by a later hide.
+
         Example:
             ```python
             for event, data in client.ask_stream("When does the Team plan launch?"):
