@@ -1,3 +1,7 @@
+## 2.0.18
+
+- Version copied from the smartmemory-core 2.0.18 release (single-source lockstep).
+
 ## Unreleased - IMPORT-CARRY-LOOSENED-SETTINGS-1 (2026-12-02)
 
 - `import_okf(archive, carry_loosened_settings=True)` sends `carry_loosened_settings=true`. The server honours it only for an API key with the `admin:settings` scope importing an export of its own account; otherwise each loosening setting stays named in `settings.not_applied` with the reason. `settings.carry_loosened` reports `requested`, `honoured`, `why_not`. Off by default. Test: `tests/test_okf_portability.py`.
