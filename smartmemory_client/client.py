@@ -21,7 +21,18 @@ import warnings
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from time import perf_counter
-from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Literal,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 from urllib.parse import quote
 
 import httpx
@@ -41,6 +52,7 @@ from smartmemory_client.models.session import (
 )
 
 from smartmemory_client import _save_transport as _transport
+from smartmemory_client._sse import iter_events
 from smartmemory_client.path_guard import path_id
 from smartmemory_client.receipt import Receipt, parse_receipt
 from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes lived here before 2.0)
@@ -7053,6 +7065,81 @@ class SmartMemoryClient:
         if reasoning is not True:
             body["reasoning"] = reasoning
         return self._request("POST", "/memory/ask", json_body=body)
+
+    def ask_stream(
+        self,
+        question: str,
+        limit: int = 5,
+        reasoning: bool = True,
+    ) -> Iterator[Tuple[str, Dict[str, Any]]]:
+        """``ask``, streamed (``POST /memory/ask/stream``, PERF-FIX-ASK-STREAM-1): yields ``(event, data)`` as they arrive.
+
+        Events, in order: ``("facts", {...})`` once, before the server calls the model: ``evidence``, ``relations``,
+        ``decision``, ``lanes_failed``, the hosted no-decision fields and ``answer_pending`` (True when the model is
+        called next). Then ``("answer_delta", {"text": ...})`` zero or more times: the answer's words as the model
+        writes them, never the reasoning. Then ``("done", {...})`` once: exactly the dict ``ask`` returns for the same
+        question. Show ``done``'s answer at the end: the deltas are only an early view of it.
+
+        Raises:
+            The same errors as ``ask``, before the first event (a refused question, a server error) or in place of
+            ``done`` when the server ends the stream with an ``error`` event (for example the model failed after the
+            facts were sent). After such an error, drop the facts you showed.
+
+        Hide rule: a question already in flight when a workspace is hidden may finish; every question started after
+        the hide is refused. Nothing after the server's final recheck fails open: when it fails, the stream ends with
+        ``error`` (raised here), never ``done``. Facts already received are not recalled by a later hide.
+
+        Example:
+            ```python
+            for event, data in client.ask_stream("When does the Team plan launch?"):
+                if event == "facts":
+                    show_evidence(data["evidence"])
+                elif event == "answer_delta":
+                    print(data["text"], end="", flush=True)
+                elif event == "done":
+                    print("\n" + data["answer"])
+            ```
+        """
+        body: Dict[str, Any] = {"question": question, "limit": limit}
+        if reasoning is not True:
+            body["reasoning"] = reasoning
+        headers = {"X-Workspace-Id": self.workspace_id, "Accept": "text/event-stream"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        try:
+            with self._client.stream(
+                "POST",
+                f"{self.base_url}/memory/ask/stream",
+                json=body,
+                headers=headers,
+                timeout=self._effective_timeout(),
+            ) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    response.raise_for_status()
+                for event, data in iter_events(response.iter_lines()):
+                    if event == "error":
+                        status = int(data.get("status") or 500)
+                        detail = json.dumps(data.get("body"))
+                        raise _exception_for_status(status, detail)(
+                            f"Request failed: ask stream ended with an error ({status}) - Detail: {detail}",
+                            status_code=status,
+                            detail=detail,
+                        )
+                    yield event, data
+                    if event == "done":
+                        return
+        except httpx.HTTPStatusError as e:
+            status = e.response.status_code
+            error_detail = e.response.text
+            raise _exception_for_status(status, error_detail)(
+                f"Request failed: {e} - Detail: {error_detail}",
+                status_code=status,
+                detail=error_detail,
+                retry_after_s=_retry_after_s(e.response),
+            ) from e
+        except httpx.TransportError as e:
+            raise SmartMemoryTransportError(f"Request failed: {str(e)}") from e
 
     def _request(
         self,

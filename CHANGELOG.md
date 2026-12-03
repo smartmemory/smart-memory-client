@@ -1,3 +1,10 @@
+## Unreleased - `ask_stream`: Ask's facts first, then the answer's words (PERF-FIX-ASK-STREAM-1, 2026-12-03)
+
+- feat: `SmartMemoryClient.ask_stream(question, limit=5, reasoning=True)` reads `POST /memory/ask/stream` and yields `(event, data)`: `facts` once (before the server calls the model), `answer_delta` (`{"text"}`) as the words arrive, then `done`, exactly what `ask` returns. Errors are `ask`'s: before the first event, or in place of `done` when the stream ends with an `error` event (then drop the facts you showed).
+- `smartmemory_client/_sse.py`: a small server-sent events reader.
+- test: the service's `tests/security/test_ask_stream_http.py` runs `ask_stream` against the real route (order, `done` equals `ask`, another tenant's notes never appear, a 502 after the facts raises `SmartMemoryServerError`, a blank question is refused before any event).
+- fix r1 (PERF-FIX-ASK-STREAM-1 pre-land review, the owner's pick (a)): `ask_stream`'s docstring states the server's hide rule: a question already in flight when a workspace is hidden may finish; every question started after the hide is refused. Nothing after the final recheck fails open (an `error`, raised, never `done`).
+
 ## 2.0.19
 
 - Version copied from the smartmemory-core 2.0.19 release (single-source lockstep).
