@@ -1,3 +1,7 @@
+## 2.0.20
+
+What changes for a user: `ask_stream` reads the new streaming Ask route (the notes found first, then the answer's words, then the final answer).
+
 ## Unreleased - `ask_stream`: Ask's facts first, then the answer's words (PERF-FIX-ASK-STREAM-1, 2026-12-03)
 
 - feat: `SmartMemoryClient.ask_stream(question, limit=5, reasoning=True)` reads `POST /memory/ask/stream` and yields `(event, data)`: `facts` once (before the server calls the model), `answer_delta` (`{"text"}`) as the words arrive, then `done`, exactly what `ask` returns. Errors are `ask`'s: before the first event, or in place of `done` when the stream ends with an `error` event (then drop the facts you showed).
