@@ -6020,6 +6020,30 @@ class SmartMemoryClient:
             or None,
         )
 
+    def get_decision_digest(
+        self,
+        since: Union[str, datetime],
+        until: Union[str, datetime],
+    ) -> Dict[str, Any]:
+        """What happened to the team's rules between two times (DECISION-WEEKLY-DIGEST-1).
+
+        Args:
+            since: Window start, inclusive. Datetimes use UTC; a naive one is read as UTC.
+            until: Window end, exclusive. After ``since`` and at most 31 days after it.
+
+        Returns:
+            Dict with ``decided``, ``changed`` and ``conflicts`` (each a list of items with ``text``, ``reason`` and
+            ``link``), ``quiet`` (nothing in any group), ``coverage`` (rules with no recorded time, placed in no
+            window), ``truncated``, ``since`` and ``until``. Only rules the whole workspace team can read are listed.
+
+        Raises:
+            SmartMemoryValidationError: 400 ``invalid_window``.
+        """
+        return self._decision_view_get(
+            "/memory/decisions/digest",
+            params=_scoped_options(since=since, until=until),
+        )
+
     def reinforce_decision(self, decision_id: str, evidence_id: str) -> Dict[str, Any]:
         """Record supporting evidence for a decision.
 
