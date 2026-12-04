@@ -1,3 +1,7 @@
+## 2.0.21
+
+- Version copied from the smartmemory-core 2.0.21 release (single-source lockstep).
+
 ## Unreleased - `get_decision_digest`: what happened to the team's rules in a window (DECISION-WEEKLY-DIGEST-1, 2026-12-03)
 
 - feat: `SmartMemoryClient.get_decision_digest(since, until)` reads `GET /memory/decisions/digest`: the rules decided, changed and now in dispute between two times, each with its reason and link, plus `quiet`, `coverage` and `truncated`. A window that is backwards, unreadable or longer than 31 days raises `SmartMemoryValidationError` with `error_code` `invalid_window`.
