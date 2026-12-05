@@ -3026,17 +3026,28 @@ class SmartMemoryClient(WorkflowsMixin):
         name: str,
         scopes: Optional[List[str]] = None,
         expires_in_days: Optional[int] = None,
+        workspace_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Create a new API key."""
+        """Create a new API key. The secret is in the answer once and never again.
+
+        ``workspace_id`` binds the key to that workspace: it acts only there. Leave it out (``None``) for a key that acts
+        in every workspace its owner reaches; the request then carries no workspace, exactly as before.
+        """
         body = {
             "name": name,
             "scopes": scopes or ["read:memories"],
             "expires_in_days": expires_in_days,
         }
+        if workspace_id:
+            body["workspace_id"] = workspace_id
         return self._request("POST", "/memory/api-keys", json_body=body)
 
     def list_api_keys(self) -> List[Dict[str, Any]]:
-        """List all API keys."""
+        """List the caller's own API keys (never the secrets).
+
+        Each row carries ``workspace_id``: the bound workspace, ``None`` when the key is not bound (the key is absent
+        when the server predates the field).
+        """
         return self._request("GET", "/memory/api-keys")
 
     def revoke_api_key(self, key_id: str) -> None:
