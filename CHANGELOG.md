@@ -9,6 +9,11 @@
 - feat: `admin_open="<reason>"` on reads opens another member's private workflow on purpose (sent as `X-Workflow-Admin-Open`, logged by the service); without it such an id answers 404 exactly like an id that does not exist. `workflow_error_code(exc)` reads the contract code (`workflow_not_found`, `version_conflict`, `move_immutable` ...).
 - test: `tests/test_client_workflows.py` (every route on the wire, typed errors), `tests/integration/test_workflows_roundtrip.py` (notes B6 and P1 against a running service).
 
+## Unreleased - `create_api_key` can bind a key to a workspace (SVC-API-KEY-WORKSPACE-1, 2026-12-05)
+
+- feat: `create_api_key(..., workspace_id=None)` sends `workspace_id` when given; without it the request is unchanged. `list_api_keys()` rows carry `workspace_id` (`null` = not bound; absent on an older server).
+- test: `tests/test_client_api_key_workspace.py`.
+
 ## 2.0.22
 
 - Version copied from the smartmemory-core 2.0.22 release (single-source lockstep).
