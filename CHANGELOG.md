@@ -1,3 +1,7 @@
+## 2.0.23
+
+- Version copied from the smartmemory-core 2.0.23 release (single-source lockstep).
+
 ## Unreleased - workflows, placements and moves (SM-WORKFLOW-CLIENTS-1, 2026-12-05)
 
 - feat: `workflows_list/create/get/update/list_versions/propose_change/accept/dismiss/archive` and `placements_create/list/get/delete/append_move/list_moves/for_item` read and write the SM-WORKFLOW-SERVICE-1 routes (`/memory/workflows*`, `/memory/placements*`, `/memory/items/placements`). Typed shapes in `smartmemory_client.models.workflows` (TypedDicts: `Workflow`, `WorkflowPlacement`, `WorkflowMove` and the page answers).
