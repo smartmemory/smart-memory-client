@@ -20,6 +20,8 @@ RESERVED_SEGMENTS: dict[str, frozenset[str]] = {
     "/memory/decisions/": frozenset({"create", "pending", "search", "auto-changes"}),
     "/depends-on/": frozenset(),  # No static siblings at the target ID position.
     "/memory/decisions/pending/": frozenset({"create"}),
+    "/memory/workflows/": frozenset(),  # SM-WORKFLOW-CLIENTS-1: no static siblings at the id position.
+    "/memory/placements/": frozenset(),
 }
 
 

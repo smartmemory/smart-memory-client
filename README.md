@@ -458,6 +458,22 @@ result = client.reinforce_opinions()
 print(f"Status: {result['status']}")
 ```
 
+### Workflows
+
+Workflows, the items placed on them and every move (SM-WORKFLOW-SERVICE-1 routes). A private workflow is visible only to its owner; another member's id answers 404 like an unknown id. History is append-only.
+
+```python
+wf = client.workflows_create({"name": "Rina's Posts", "level": "private", "item_kinds": ["post idea"],
+                              "stages": [{"label": "Idea", "marker": "open"}, {"label": "Drafting", "marker": "open"}]})
+placed = client.placements_create(wf["id"], {"kind": "post idea", "id": "post-why-memory"})
+client.placements_append_move(placed["placement"]["id"], to="Drafting", by="<member id>", via="ensemble",
+                              idempotency_key="draft-1")       # the same key again adds nothing (replayed=True)
+for move in client.placements_history({"kind": "post idea", "id": "post-why-memory"}):
+    print(move["at"], move["workflow_name"], move["from"], "->", move["to"], move["by"])
+```
+
+Admins open another member's private workflow on purpose with `admin_open="<reason>"` (logged). `workflow_error_code(exc)` reads the contract error code.
+
 ### Health Check
 
 ```python
