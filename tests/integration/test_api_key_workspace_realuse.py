@@ -16,13 +16,17 @@ from smartmemory_client import SmartMemoryClient
 
 FILE = os.environ.get("KEY_REALUSE_FILE")
 
-pytestmark = pytest.mark.skipif(not FILE, reason="API key workspace note K6 skipped: KEY_REALUSE_FILE is not set")
+pytestmark = pytest.mark.skipif(
+    not FILE, reason="API key workspace note K6 skipped: KEY_REALUSE_FILE is not set"
+)
 
 
 def test_one_call_binds_the_key_and_the_list_reads_it_back():
     with open(FILE) as handle:
         fx = json.load(handle)
-    client = SmartMemoryClient(base_url=fx["url"], token=fx["token"], workspace_id=fx["workspace"])
+    client = SmartMemoryClient(
+        base_url=fx["url"], token=fx["token"], workspace_id=fx["workspace"]
+    )
     name = f"Research ingest {uuid.uuid4().hex[:8]}"
     made = client.create_api_key(name, ["read:memories"], workspace_id=fx["workspace"])
     assert made["key"].startswith("sm_")

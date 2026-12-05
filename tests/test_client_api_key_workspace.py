@@ -19,7 +19,9 @@ def mock_request(client):
 
 
 def test_workspace_id_is_sent_when_given(client, mock_request):
-    client.create_api_key("Research ingest", ["read:memories"], 30, workspace_id="ws_research")
+    client.create_api_key(
+        "Research ingest", ["read:memories"], 30, workspace_id="ws_research"
+    )
     mock_request.assert_called_once_with(
         "POST",
         "/memory/api-keys",
