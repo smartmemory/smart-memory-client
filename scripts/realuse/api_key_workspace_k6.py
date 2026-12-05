@@ -3,7 +3,7 @@
 
 Frozen notes: ``smart-memory-ops/units/SVC-API-KEY-WORKSPACE-1/real-use-notes.md``. ``KEY_REALUSE_FILE`` names a JSON file
 the run's driver writes: ``{"url", "workspace", "token"}`` for a signed-in person on a local service with throwaway
-stores (never the shared 9010/9012/9013). Without it the test skips with a visible reason.
+stores (never the shared 9010/9012/9013). Without it the check skips with a visible reason. It is a real-use check run by that driver by path (pytest scripts/realuse/api_key_workspace_k6.py), not part of the collected suite.
 """
 
 import json
