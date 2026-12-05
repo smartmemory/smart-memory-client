@@ -1,3 +1,10 @@
+## Unreleased - workflows, placements and moves (SM-WORKFLOW-CLIENTS-1, 2026-12-05)
+
+- feat: `workflows_list/create/get/update/list_versions/propose_change/accept/dismiss/archive` and `placements_create/list/get/delete/append_move/list_moves/for_item` read and write the SM-WORKFLOW-SERVICE-1 routes (`/memory/workflows*`, `/memory/placements*`, `/memory/items/placements`). Typed shapes in `smartmemory_client.models.workflows` (TypedDicts: `Workflow`, `WorkflowPlacement`, `WorkflowMove` and the page answers).
+- feat: `placements_history(item_ref)`: every move of an item across the workflows the caller may see, newest first, each with who, when and which workflow; reads every page and the full move list of a truncated placement.
+- feat: `admin_open="<reason>"` on reads opens another member's private workflow on purpose (sent as `X-Workflow-Admin-Open`, logged by the service); without it such an id answers 404 exactly like an id that does not exist. `workflow_error_code(exc)` reads the contract code (`workflow_not_found`, `version_conflict`, `move_immutable` ...).
+- test: `tests/test_client_workflows.py` (every route on the wire, typed errors), `tests/integration/test_workflows_roundtrip.py` (notes B6 and P1 against a running service).
+
 ## 2.0.22
 
 - Version copied from the smartmemory-core 2.0.22 release (single-source lockstep).

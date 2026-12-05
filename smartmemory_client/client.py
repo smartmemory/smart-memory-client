@@ -54,6 +54,7 @@ from smartmemory_client.models.session import (
 from smartmemory_client import _save_transport as _transport
 from smartmemory_client._sse import iter_events
 from smartmemory_client.path_guard import path_id
+from smartmemory_client.workflows import WorkflowsMixin
 from smartmemory_client.receipt import Receipt, parse_receipt
 from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes lived here before 2.0)
     STAGE_CHAIN_CODES,
@@ -309,7 +310,7 @@ class RemoteCallTiming:
     request_id: str
 
 
-class SmartMemoryClient:
+class SmartMemoryClient(WorkflowsMixin):
     """
     SmartMemory HTTP Client
 
