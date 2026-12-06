@@ -28,7 +28,9 @@ REPLY = {
 @pytest.fixture
 def transport():
     requests = []
-    client = SmartMemoryClient(base_url="https://ripple.invalid", api_key="fixture", workspace_id="ripple-test")
+    client = SmartMemoryClient(
+        base_url="https://ripple.invalid", api_key="fixture", workspace_id="ripple-test"
+    )
     client.close()
 
     def setup(status, reply):
@@ -57,11 +59,51 @@ def test_mark_sends_one_post_with_the_note(transport):
     "status,body,error",
     [
         (404, {"detail": "Decision not found"}, SmartMemoryNotFoundError),
-        (400, {"detail": {"error_code": "invalid_request", "message": "A note is required"}}, SmartMemoryValidationError),
-        (409, {"detail": {"error_code": "nothing_to_review", "message": "nothing to review"}}, SmartMemoryValidationError),
-        (409, {"detail": {"error_code": "change_unsettled", "message": "replaced more than 64 times"}}, SmartMemoryValidationError),
-        (403, {"detail": {"error_code": "decision_write_refused", "message": "person_only"}}, SmartMemoryPermissionError),
-        (500, {"detail": {"error_code": "decision_effects_failed"}}, SmartMemoryServerError),
+        (
+            400,
+            {
+                "detail": {
+                    "error_code": "invalid_request",
+                    "message": "A note is required",
+                }
+            },
+            SmartMemoryValidationError,
+        ),
+        (
+            409,
+            {
+                "detail": {
+                    "error_code": "nothing_to_review",
+                    "message": "nothing to review",
+                }
+            },
+            SmartMemoryValidationError,
+        ),
+        (
+            409,
+            {
+                "detail": {
+                    "error_code": "change_unsettled",
+                    "message": "replaced more than 64 times",
+                }
+            },
+            SmartMemoryValidationError,
+        ),
+        (
+            403,
+            {
+                "detail": {
+                    "error_code": "decision_write_refused",
+                    "message": "person_only",
+                }
+            },
+            SmartMemoryPermissionError,
+        ),
+        (
+            500,
+            {"detail": {"error_code": "decision_effects_failed"}},
+            SmartMemoryServerError,
+        ),
     ],
 )
 def test_mark_refusals_are_typed(transport, status, body, error):
