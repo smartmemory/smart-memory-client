@@ -1,3 +1,7 @@
+## Unreleased - `mark_decision_ripple_reviewed` (DECISION-RIPPLE-ALERT-1 slice 1, 2026-12-06)
+
+`SmartMemoryClient.mark_decision_ripple_reviewed(decision_id, note)` marks a rule the effects read flags for review "reviewed, still fine" (`POST /memory/decisions/{id}/ripple-review`). A rule that is not flagged raises `SmartMemoryValidationError` (409 `nothing_to_review`); a caller the workspace's review approval refuses raises `SmartMemoryPermissionError`.
+
 ## 2.0.23
 
 - Version copied from the smartmemory-core 2.0.23 release (single-source lockstep).

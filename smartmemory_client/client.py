@@ -5890,6 +5890,18 @@ class SmartMemoryClient(WorkflowsMixin):
             json_body={"target_id": target_id},
         )
 
+    def mark_decision_ripple_reviewed(self, decision_id: str, note: str) -> Dict[str, Any]:
+        """Mark a rule flagged for review "reviewed, still fine" with a note (DECISION-RIPPLE-ALERT-1).
+
+        Answers the change that flags it now; a later change flags it again. A rule that is not flagged is a 409
+        ``nothing_to_review``; who may mark follows the workspace's review approval setting."""
+        source = path_id(decision_id, under="/memory/decisions/")
+        return self._request(
+            "POST",
+            f"/memory/decisions/{source}/ripple-review",
+            json_body={"note": note},
+        )
+
     def confirm_decision_depends_on(
         self, decision_id: str, target_id: str
     ) -> Optional[Dict[str, Any]]:
