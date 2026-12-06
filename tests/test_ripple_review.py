@@ -72,6 +72,6 @@ def test_mark_refusals_are_typed(transport, status, body, error):
 
 def test_the_id_cannot_leave_the_route(transport):
     client, requests = transport(200, REPLY)
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError, match="Invalid id"):
         client.mark_decision_ripple_reviewed("../../admin", "x")
     assert requests == []
