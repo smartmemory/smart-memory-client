@@ -1,6 +1,11 @@
 ## 2.0.24
 
 - Version copied from the smartmemory-core 2.0.24 release (single-source lockstep).
+## Unreleased - `mark_decision_ripple_reviewed` (DECISION-RIPPLE-ALERT-1 slice 1, 2026-12-06)
+
+`SmartMemoryClient.mark_decision_ripple_reviewed(decision_id, note)` marks a rule the effects read flags for review "reviewed, still fine" (`POST /memory/decisions/{id}/ripple-review`). A rule that is not flagged raises `SmartMemoryValidationError` (409 `nothing_to_review`); a caller the workspace's review approval refuses raises `SmartMemoryPermissionError`.
+
+- fix r1 (review r1 M1-M3): docstrings name the 409 `change_unsettled` refusal (source replaced more than 64 times; its effects review row carries `chainCut: True`) and the history entry's `answered_change`; the vendored effects contract gains `Review.chainCut`; a test for the new refusal.
 
 ## 2.0.23
 

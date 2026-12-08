@@ -5890,6 +5890,22 @@ class SmartMemoryClient(WorkflowsMixin):
             json_body={"target_id": target_id},
         )
 
+    def mark_decision_ripple_reviewed(
+        self, decision_id: str, note: str
+    ) -> Dict[str, Any]:
+        """Mark a rule flagged for review "reviewed, still fine" with a note (DECISION-RIPPLE-ALERT-1).
+
+        Answers the change that flags it now; a later change flags it again (a restore then a new retraction of the
+        source counts as a new change). A rule that is not flagged is a 409 ``nothing_to_review``; a rule whose source
+        was replaced more than 64 times (its effects review row carries ``chainCut: True``) is a 409
+        ``change_unsettled``; who may mark follows the workspace's review approval setting."""
+        source = path_id(decision_id, under="/memory/decisions/")
+        return self._request(
+            "POST",
+            f"/memory/decisions/{source}/ripple-review",
+            json_body={"note": note},
+        )
+
     def confirm_decision_depends_on(
         self, decision_id: str, target_id: str
     ) -> Optional[Dict[str, Any]]:
@@ -5946,7 +5962,8 @@ class SmartMemoryClient(WorkflowsMixin):
         Returns:
             Dict with ``decision_id``, ``entries`` (newest first; each has ``entry_kind`` ``version`` or
             ``event``, ``at``, ``action``, ``asked_by``, ``approved_by``, ``reason``, ``old_content``,
-            ``new_content``, ``related_decision_id``, ``related_visible``), ``start`` (``at``, ``kind``
+            ``new_content``, ``related_decision_id``, ``related_visible``; a ``ripple_reviewed`` entry also has
+            ``answered_change``: ``{kind, to, at}`` of the change the mark answered, or None), ``start`` (``at``, ``kind``
             ``recorded|migrated|unknown`` and a plain-words ``note``), ``truncated`` (more entries exist) and
             ``next_cursor`` (pass it as ``cursor`` for the next page; None on the last page).
 
