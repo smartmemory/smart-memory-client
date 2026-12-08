@@ -5890,7 +5890,9 @@ class SmartMemoryClient(WorkflowsMixin):
             json_body={"target_id": target_id},
         )
 
-    def mark_decision_ripple_reviewed(self, decision_id: str, note: str) -> Dict[str, Any]:
+    def mark_decision_ripple_reviewed(
+        self, decision_id: str, note: str
+    ) -> Dict[str, Any]:
         """Mark a rule flagged for review "reviewed, still fine" with a note (DECISION-RIPPLE-ALERT-1).
 
         Answers the change that flags it now; a later change flags it again (a restore then a new retraction of the
