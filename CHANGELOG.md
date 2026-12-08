@@ -1,3 +1,7 @@
+## 2.0.25
+
+- Version copied from the smartmemory-core 2.0.25 release (single-source lockstep).
+
 ## 2.0.24
 
 - Version copied from the smartmemory-core 2.0.24 release (single-source lockstep).
