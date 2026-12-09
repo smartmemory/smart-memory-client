@@ -1,3 +1,10 @@
+## Unreleased - List and export audit events (AUDIT-LOG-SDK-1, 2026-12-09)
+
+- feat: `SmartMemoryClient.list_audit_events(workspace_id, *, since, until, kinds, actor, result, cursor, limit)` reads `GET /memory/audit/events` (one page: `events`, `next_cursor`, `retention_days`, `recording_since`; Team and Enterprise, workspace and tenant admins)
+- feat: `SmartMemoryClient.export_audit_events(workspace_id, *, since, until, format="jsonl", kinds, actor, result, dest=None)` reads `GET /memory/audit/events/export` (Enterprise): with `dest` it writes the file and returns its `Path` (a stream that fails midway leaves no partial file), without it it returns an iterator of lines. A refusal raises before any line is returned
+- the workspace is the one the caller names (sent as `X-Workspace-Id`); nothing is added. 402 (`audit_log_plan_required`, `audit_export_enterprise_only`, with `upgrade_url`) raises `SmartMemoryClientError`, 403 `SmartMemoryPermissionError`, 404 `SmartMemoryNotFoundError`, 422 `SmartMemoryValidationError`; `smartmemory_client.audit_log.audit_error_code(exc)` reads the contract code
+- test: `tests/integration/test_audit_log_client.py` (9 tests against the service on throwaway Postgres, Redis, Mongo and FalkorDB with the audit log running)
+
 ## Unreleased - All rules at one site on one date (SITE-RULES-ON-DATE-1, 2026-12-09)
 
 - feat: `SmartMemoryClient.get_site_rules(scope, *, at=None, as_of=None)` reads `GET /memory/decisions/site-rules`: every rule in force at one site on one date in one call, as known now or on `as_of` (`in_force` rows with since when, what each replaced there and the change already scheduled there, plus `starts_later`, `undated`, `unplaced` and `count`). The site is sent once as a JSON `scope`; dates only when set, datetimes in UTC. 400 `invalid_scope` / `invalid_at_or_scope` raise `SmartMemoryValidationError` with `error_code`.

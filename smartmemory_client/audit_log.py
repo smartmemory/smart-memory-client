@@ -1,0 +1,189 @@
+"""Audit log methods of ``SmartMemoryClient`` (AUDIT-LOG-SDK-1).
+
+Routes (service AUDIT-LOG-READ-1, contract ``audit-event-contract.json`` ``routes``):
+``GET /memory/audit/events`` (a page, Team and Enterprise) and ``GET /memory/audit/events/export`` (a streamed file,
+Enterprise). Both read one workspace, named by the caller: it is sent as ``X-Workspace-Id`` and nothing else is added.
+
+Errors raise the client's status-classed exceptions, never an empty answer: 402 ``audit_log_plan_required`` or
+``audit_export_enterprise_only`` (``SmartMemoryClientError``, ``status_code == 402``; the body carries ``upgrade_url``),
+403 ``audit_log_admin_only`` (``SmartMemoryPermissionError``), 404 ``workspace_not_found``
+(``SmartMemoryNotFoundError``), 422 ``audit_query_invalid`` (``SmartMemoryValidationError``). ``audit_error_code(exc)``
+reads the contract code from the failed call.
+"""
+
+# 1. Imports ------------------------------------------------------------------------------------------------------------
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Iterator, List, Optional, Union
+
+import httpx
+
+from smartmemory_client.errors import SmartMemoryTransportError
+
+LIST_PATH = "/memory/audit/events"
+EXPORT_PATH = LIST_PATH + "/export"
+EXPORT_FORMATS = ("csv", "jsonl")
+
+
+# 2. Helpers ------------------------------------------------------------------------------------------------------------
+def audit_error_code(exc: BaseException) -> Optional[str]:
+    """The contract error code of a failed audit call (``audit_log_admin_only`` ...), else None."""
+    detail = getattr(exc, "detail", None)
+    if not isinstance(detail, str):
+        return None
+    try:
+        body = json.loads(detail)
+    except ValueError:
+        return None
+    nested = body.get("detail") if isinstance(body, dict) else None
+    for holder in (nested, body):
+        if isinstance(holder, dict) and isinstance(holder.get("error"), str):
+            return holder["error"]
+    return None
+
+
+def _time(value: Union[str, datetime, None]) -> Optional[str]:
+    return value.isoformat() if isinstance(value, datetime) else value
+
+
+def _workspace_headers(workspace_id: str) -> Dict[str, str]:
+    if not workspace_id:
+        raise ValueError(
+            "workspace_id is required: the audit log is read one workspace at a time"
+        )
+    return {"X-Workspace-Id": workspace_id}
+
+
+def _drop_none(params: Dict[str, Any]) -> Dict[str, Any]:
+    return {key: value for key, value in params.items() if value is not None}
+
+
+# 3. Public API ---------------------------------------------------------------------------------------------------------
+class AuditLogMixin:
+    """List and export a workspace's audit events (workspace and tenant admins)."""
+
+    def list_audit_events(
+        self,
+        workspace_id: str,
+        *,
+        since: Union[str, datetime, None] = None,
+        until: Union[str, datetime, None] = None,
+        kinds: Optional[List[str]] = None,
+        actor: Optional[str] = None,
+        result: Optional[str] = None,
+        cursor: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """One page: ``{"events", "next_cursor", "workspace_id", "retention_days", "recording_since"}``.
+
+        ``kinds`` are exact kinds or a family prefix ending in ``.``; ``actor`` is ``<kind>:<id>`` as returned;
+        ``result`` is ``ok``, ``refused``, ``error`` or ``unknown``. Pass ``next_cursor`` back as ``cursor`` for
+        the next page (``None`` ends the list). Unset ``since`` / ``until`` leave the service default (last 7 days).
+        """
+        params = _drop_none(
+            {
+                "since": _time(since),
+                "until": _time(until),
+                "kind": list(kinds) if kinds else None,
+                "actor": actor,
+                "result": result,
+                "cursor": cursor,
+                "limit": limit,
+            }
+        )
+        return self._request(
+            "GET", LIST_PATH, params=params, headers=_workspace_headers(workspace_id)
+        )
+
+    def export_audit_events(
+        self,
+        workspace_id: str,
+        *,
+        since: Union[str, datetime],
+        until: Union[str, datetime],
+        format: str = "jsonl",
+        kinds: Optional[List[str]] = None,
+        actor: Optional[List[str]] = None,
+        result: Optional[List[str]] = None,
+        dest: Union[str, Path, None] = None,
+    ) -> Union[Path, Iterator[str]]:
+        """Export the window (at most 366 days) as ``jsonl`` or ``csv`` lines, oldest first (Enterprise).
+
+        With ``dest`` the file is written there and its ``Path`` returned. Without it, an iterator of lines is
+        returned. Either way a refusal (402, 403, 404, 422) raises here, before any line is returned.
+        """
+        if format not in EXPORT_FORMATS:
+            raise ValueError("format is csv or jsonl")
+        params = _drop_none(
+            {
+                "since": _time(since),
+                "until": _time(until),
+                "format": format,
+                "kind": list(kinds) if kinds else None,
+                "actor": list(actor) if actor else None,
+                "result": list(result) if result else None,
+            }
+        )
+        response = self._open_export(params, _workspace_headers(workspace_id))
+        lines = _drain_lines(response)
+        if dest is None:
+            return lines
+        return _write_lines(lines, Path(dest))
+
+    # 4. Internal helpers -----------------------------------------------------------------------------------------------
+    def _open_export(
+        self, params: Dict[str, Any], headers: Dict[str, str]
+    ) -> httpx.Response:
+        """Open the streamed export and raise the client's typed error on any refusal."""
+        from smartmemory_client.client import _exception_for_status, _retry_after_s
+
+        request_headers = {**self.headers, **headers}
+        try:
+            request = self._client.build_request(
+                "GET",
+                f"{self.base_url}{EXPORT_PATH}",
+                params=params,
+                headers=request_headers,
+                timeout=self._effective_timeout(),
+            )
+            response = self._client.send(request, stream=True)
+        except httpx.TransportError as e:
+            raise SmartMemoryTransportError(f"Request failed: {e}") from e
+        if response.status_code >= 400:
+            try:
+                response.read()
+                status, detail = response.status_code, response.text
+                raise _exception_for_status(status, detail)(
+                    f"Request failed: {status} - Detail: {detail}",
+                    status_code=status,
+                    detail=detail,
+                    retry_after_s=_retry_after_s(response),
+                )
+            finally:
+                response.close()
+        return response
+
+
+def _drain_lines(response: httpx.Response) -> Iterator[str]:
+    try:
+        for line in response.iter_lines():
+            yield line
+    except httpx.TransportError as e:
+        raise SmartMemoryTransportError(f"Request failed: {e}") from e
+    finally:
+        response.close()
+
+
+def _write_lines(lines: Iterator[str], dest: Path) -> Path:
+    """Write the stream to ``dest``; a stream that fails midway leaves no partial file behind."""
+    try:
+        with dest.open("w", encoding="utf-8", newline="\n") as handle:
+            for line in lines:
+                handle.write(line + "\n")
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+    return dest
