@@ -99,6 +99,13 @@ def test_as_of_and_datetimes_are_sent_in_utc_and_unset_is_omitted():
     }
 
 
+def test_an_id_spelled_site_rules_never_reaches_this_route():
+    client, calls = _client(lambda request: httpx.Response(200, json=S2))
+    with pytest.raises(ValueError):
+        client.get_decision_history("site-rules")
+    assert calls == []
+
+
 @pytest.mark.parametrize("code", ["invalid_scope", "invalid_at_or_scope"])
 def test_named_400_refusals_are_validation_errors_with_the_code(code):
     body = {"detail": {"code": code, "message": "bad"}}

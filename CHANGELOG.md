@@ -1,7 +1,8 @@
 ## Unreleased - All rules at one site on one date (SITE-RULES-ON-DATE-1, 2026-12-09)
 
 - feat: `SmartMemoryClient.get_site_rules(scope, *, at=None, as_of=None)` reads `GET /memory/decisions/site-rules`: every rule in force at one site on one date in one call, as known now or on `as_of` (`in_force` rows with since when, what each replaced there and the change already scheduled there, plus `starts_later`, `undated`, `unplaced` and `count`). The site is sent once as a JSON `scope`; dates only when set, datetimes in UTC. 400 `invalid_scope` / `invalid_at_or_scope` raise `SmartMemoryValidationError` with `error_code`.
-- test: `tests/test_site_rules_sdk.py` (recorded responses, contract shape); the real-service check is `smart-memory-service` `tests/security/test_site_rules_on_date_notes.py::test_sdk_client_returns_the_route_rows`.
+- fix: `site-rules` is a reserved segment under `/memory/decisions/` (`path_guard.RESERVED_SEGMENTS`), so `get_decision_history("site-rules")` and the other id paths refuse it before a request instead of reaching the new route.
+- test: `tests/test_site_rules_sdk.py` (recorded responses, contract shape; the reserved id); the real-service check is `smart-memory-service` `tests/security/test_site_rules_on_date_notes.py::test_sdk_client_returns_the_route_rows`.
 
 ## Unreleased - `wait` on `add`, background-save wording (INGEST-BG-SDK-1, 2026-12-09)
 
