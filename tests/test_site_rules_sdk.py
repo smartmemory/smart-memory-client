@@ -76,7 +76,9 @@ def test_one_call_sends_the_site_as_one_json_scope_and_only_set_dates():
     client, calls = _client(lambda request: httpx.Response(200, json=S2))
     answer = client.get_site_rules({"site": "07"}, at="2026-09-30")
     assert len(calls) == 1
-    assert calls[0].method == "GET" and calls[0].url.path == "/memory/decisions/site-rules"
+    assert (
+        calls[0].method == "GET" and calls[0].url.path == "/memory/decisions/site-rules"
+    )
     assert dict(calls[0].url.params) == {"scope": '{"site":"07"}', "at": "2026-09-30"}
     assert answer == S2
     assert [r["decision_id"] for r in answer["in_force"]] == ["r1", "r2"]
