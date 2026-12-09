@@ -310,6 +310,14 @@ class RemoteCallTiming:
     request_id: str
 
 
+def _check_wait(wait: str) -> None:
+    """``wait`` is ``"stored"`` or ``"extracted"`` (docs FULL-ALIGN-1 G11); anything else is refused before a request."""
+    if wait not in ("stored", "extracted"):
+        raise SmartMemoryValidationError(
+            f"wait must be 'stored' or 'extracted', got {wait!r}"
+        )
+
+
 class SmartMemoryClient(WorkflowsMixin):
     """
     SmartMemory HTTP Client
@@ -751,9 +759,17 @@ class SmartMemoryClient(WorkflowsMixin):
         embed: Optional[bool] = None,
         idempotency_key: Optional[str] = None,
         extract_decisions: Optional[bool] = None,
+        wait: Optional[str] = None,
     ) -> Receipt:
         """
         Add a memory item to the system.
+
+        ``wait`` (INGEST-BG-SDK-1): ``None`` takes the service default, which on a hosted service is the quick
+        return (the note is stored, ruled, linked and embedded; ``receipt.processing_stage == "stored"`` and the
+        model reader finishes in the background; ``client.await_receipt(receipt, target="extracted")`` waits for
+        it). ``"stored"`` asks for that quick return explicitly. ``"extracted"`` holds the call until the model
+        reader is done (the receipt's ``processing_stage`` is ``"extracted"``). ``"extracted"`` with
+        ``use_pipeline=False`` is refused here before any request, as the service refuses it.
 
         ``extract_decisions=False`` adds the note with decision extraction off (BUG-EXPORT-CLEAR-IMPORT-DUPLICATE-
         DECISIONS-1; sent only when set, None keeps the service default).
@@ -827,6 +843,7 @@ class SmartMemoryClient(WorkflowsMixin):
             embed,
             idempotency_key=idempotency_key,
             extract_decisions=extract_decisions,
+            wait=wait,
         )
 
     def add_detailed(
@@ -842,6 +859,7 @@ class SmartMemoryClient(WorkflowsMixin):
         embed: Optional[bool] = None,
         idempotency_key: Optional[str] = None,
         extract_decisions: Optional[bool] = None,
+        wait: Optional[str] = None,
     ) -> Receipt:
         """Same call and same :class:`Receipt` as ``add()`` (2.0.0: no longer the response dict).
 
@@ -860,6 +878,7 @@ class SmartMemoryClient(WorkflowsMixin):
             embed,
             idempotency_key=idempotency_key,
             extract_decisions=extract_decisions,
+            wait=wait,
         )
 
     def _add_response(
@@ -875,6 +894,7 @@ class SmartMemoryClient(WorkflowsMixin):
         embed: Optional[bool] = None,
         idempotency_key: Optional[str] = None,
         extract_decisions: Optional[bool] = None,
+        wait: Optional[str] = None,
     ) -> Receipt:
         """Shared ``POST /memory/add`` for ``add`` and ``add_detailed``: returns the save receipt."""
         # Handle different input types
@@ -940,6 +960,13 @@ class SmartMemoryClient(WorkflowsMixin):
             body_dict["embed"] = embed
         if extract_decisions is not None:
             body_dict["extract_decisions"] = extract_decisions
+        if wait is not None:
+            _check_wait(wait)
+            if wait == "extracted" and not use_pipeline:
+                raise SmartMemoryValidationError(
+                    "wait='extracted' needs use_pipeline=True: a save that skips analysis is never extracted"
+                )
+            body_dict["wait"] = wait
 
         try:
             return self._save("/memory/add", body_dict, idempotency_key=idempotency_key)
@@ -1939,7 +1966,7 @@ class SmartMemoryClient(WorkflowsMixin):
             wait: ``"stored"`` or ``"extracted"`` asks the service to hold the answer until that milestone
                 (a completed wait is HTTP 200 with the same receipt and its ``result``). This replaces the
                 removed ``ingest_full()``: ``ingest(content, wait="extracted")`` returns the receipt whose
-                ``result`` carries the entities and relations. Omit it for the quick-return 202.
+                ``result`` carries the entities and relations. Omit it for the service default (on a hosted service the quick return: HTTP 200, ``processing_stage`` ``"stored"``, the model reader runs in the background; ``await_receipt(receipt, target="extracted")`` waits for it).
             idempotency_key: See :meth:`add`.
 
         Returns:
@@ -1962,10 +1989,8 @@ class SmartMemoryClient(WorkflowsMixin):
         Note:
             user_id is automatically determined from the JWT token.
         """
-        if wait is not None and wait not in ("stored", "extracted"):
-            raise SmartMemoryValidationError(
-                f"wait must be 'stored' or 'extracted', got {wait!r}"
-            )
+        if wait is not None:
+            _check_wait(wait)
         body_dict: Dict[str, Any] = {
             "content": content,
             "extractor_name": extractor_name,

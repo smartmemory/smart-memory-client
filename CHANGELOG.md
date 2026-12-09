@@ -1,3 +1,7 @@
+## Unreleased - `wait` on `add`, background-save wording (INGEST-BG-SDK-1, 2026-12-09)
+
+`SmartMemoryClient.add()` and `add_detailed()` take `wait="stored"|"extracted"` (sent only when set, like `ingest()`'s existing `wait`). Without it a hosted service answers once the note is stored (`receipt.processing_stage == "stored"`) and reads it with the model in the background: `client.await_receipt(receipt, target="extracted")` waits for the rest, and `wait="extracted"` holds the call until the model reader is done. `wait="extracted"` with `use_pipeline=False` and any other `wait` value raise `SmartMemoryValidationError` before a request. The `ingest()` docstring no longer says "quick-return 202" (the service answers 200 with the stored receipt). Tests: `tests/test_ingest_bg_client.py` (frozen note B8, real service and extract reader on a local stack).
+
 ## 2.0.26
 
 - Version copied from the smartmemory-core 2.0.26 release (single-source lockstep).
