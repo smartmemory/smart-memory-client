@@ -83,13 +83,19 @@ def world(nora, test_user):
     _set_plan(test_user["tenant_id"], "team")
     ids = [
         nora.add(
-            f"Nora's audit note {n} {uuid.uuid4().hex[:6]}", use_pipeline=False, embed=False
+            f"Nora's audit note {n} {uuid.uuid4().hex[:6]}",
+            use_pipeline=False,
+            embed=False,
         ).item_id
         for n in (1, 2)
     ]
     page = _wait_events(nora, test_user["workspace_id"], 2)
     assert len(page["events"]) >= 2, page
-    yield {"ids": ids, "ws": test_user["workspace_id"], "tenant": test_user["tenant_id"]}
+    yield {
+        "ids": ids,
+        "ws": test_user["workspace_id"],
+        "tenant": test_user["tenant_id"],
+    }
     for item_id in ids:
         try:
             nora.delete(item_id)
@@ -109,7 +115,9 @@ class TestAuditLogClient:
 
     def test_filters_and_cursor_reach_the_service(self, nora, world):
         only = nora.list_audit_events(world["ws"], kinds=["memory.create"], result="ok")
-        assert only["events"] and {e["kind"] for e in only["events"]} == {"memory.create"}
+        assert only["events"] and {e["kind"] for e in only["events"]} == {
+            "memory.create"
+        }
         assert not nora.list_audit_events(world["ws"], kinds=["decision."])["events"]
         first = nora.list_audit_events(world["ws"], kinds=["memory.create"], limit=1)
         assert len(first["events"]) == 1 and first["next_cursor"]
@@ -121,18 +129,26 @@ class TestAuditLogClient:
     def test_bad_query_is_the_documented_422_not_an_empty_list(self, nora, world):
         with pytest.raises(SmartMemoryValidationError) as err:
             nora.list_audit_events(world["ws"], limit=5000)
-        assert err.value.status_code == 422 and audit_error_code(err.value) == "audit_query_invalid"
+        assert (
+            err.value.status_code == 422
+            and audit_error_code(err.value) == "audit_query_invalid"
+        )
 
     def test_a_workspace_the_caller_is_not_in_is_a_404(self, nora, world):
         with pytest.raises(SmartMemoryNotFoundError) as err:
             nora.list_audit_events("ws-" + uuid.uuid4().hex)
         assert audit_error_code(err.value) == "workspace_not_found"
-        assert nora.workspace_id == world["ws"]  # the client's own workspace is untouched
+        assert (
+            nora.workspace_id == world["ws"]
+        )  # the client's own workspace is untouched
 
     def test_a_member_who_is_not_an_admin_is_a_403(self, ben, world):
         with pytest.raises(SmartMemoryPermissionError) as err:
             ben.list_audit_events(world["ws"])
-        assert err.value.status_code == 403 and audit_error_code(err.value) == "audit_log_admin_only"
+        assert (
+            err.value.status_code == 403
+            and audit_error_code(err.value) == "audit_log_admin_only"
+        )
 
     def test_team_export_is_a_402_and_writes_no_file(self, nora, world, tmp_path):
         dest = tmp_path / "audit.jsonl"
@@ -154,19 +170,30 @@ class TestAuditLogClient:
         finally:
             _set_plan(world["tenant"], "team")
 
-    def test_enterprise_export_equals_the_list_oldest_first(self, nora, world, tmp_path):
+    def test_enterprise_export_equals_the_list_oldest_first(
+        self, nora, world, tmp_path
+    ):
         import json
         from datetime import datetime, timedelta, timezone
 
         _set_plan(world["tenant"], "enterprise")
         try:
             now = datetime.now(timezone.utc)
-            window = {"since": now - timedelta(days=1), "until": now + timedelta(minutes=1)}
+            window = {
+                "since": now - timedelta(days=1),
+                "until": now + timedelta(minutes=1),
+            }
             listed = nora.list_audit_events(world["ws"], **window, limit=200)["events"]
-            dest = nora.export_audit_events(world["ws"], dest=tmp_path / "a.jsonl", **window)
+            dest = nora.export_audit_events(
+                world["ws"], dest=tmp_path / "a.jsonl", **window
+            )
             exported = [json.loads(x) for x in dest.read_text().splitlines()]
-            assert [e["event_id"] for e in exported] == [e["event_id"] for e in reversed(listed)]
-            streamed = list(nora.export_audit_events(world["ws"], format="csv", **window))
+            assert [e["event_id"] for e in exported] == [
+                e["event_id"] for e in reversed(listed)
+            ]
+            streamed = list(
+                nora.export_audit_events(world["ws"], format="csv", **window)
+            )
             assert streamed[0].startswith("event_id") or "event_id" in streamed[0]
             assert len(streamed) == len(listed) + 1  # header plus one line per row
         finally:
@@ -177,7 +204,9 @@ class TestAuditLogClient:
         try:
             with pytest.raises(SmartMemoryValidationError) as err:
                 nora.export_audit_events(
-                    world["ws"], since="2024-01-01T00:00:00Z", until="2026-01-01T00:00:00Z"
+                    world["ws"],
+                    since="2024-01-01T00:00:00Z",
+                    until="2026-01-01T00:00:00Z",
                 )
             assert audit_error_code(err.value) == "audit_query_invalid"
         finally:

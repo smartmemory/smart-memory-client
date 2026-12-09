@@ -51,7 +51,9 @@ def _time(value: Union[str, datetime, None]) -> Optional[str]:
 
 def _workspace_headers(workspace_id: str) -> Dict[str, str]:
     if not workspace_id:
-        raise ValueError("workspace_id is required: the audit log is read one workspace at a time")
+        raise ValueError(
+            "workspace_id is required: the audit log is read one workspace at a time"
+        )
     return {"X-Workspace-Id": workspace_id}
 
 
@@ -132,7 +134,9 @@ class AuditLogMixin:
         return _write_lines(lines, Path(dest))
 
     # 4. Internal helpers -----------------------------------------------------------------------------------------------
-    def _open_export(self, params: Dict[str, Any], headers: Dict[str, str]) -> httpx.Response:
+    def _open_export(
+        self, params: Dict[str, Any], headers: Dict[str, str]
+    ) -> httpx.Response:
         """Open the streamed export and raise the client's typed error on any refusal."""
         from smartmemory_client.client import _exception_for_status, _retry_after_s
 
