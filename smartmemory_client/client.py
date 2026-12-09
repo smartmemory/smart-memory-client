@@ -313,7 +313,9 @@ class RemoteCallTiming:
 def _check_wait(wait: str) -> None:
     """``wait`` is ``"stored"`` or ``"extracted"`` (docs FULL-ALIGN-1 G11); anything else is refused before a request."""
     if wait not in ("stored", "extracted"):
-        raise SmartMemoryValidationError(f"wait must be 'stored' or 'extracted', got {wait!r}")
+        raise SmartMemoryValidationError(
+            f"wait must be 'stored' or 'extracted', got {wait!r}"
+        )
 
 
 class SmartMemoryClient(WorkflowsMixin):

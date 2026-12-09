@@ -21,7 +21,10 @@ from urllib.parse import urlparse
 import pytest
 
 from smartmemory_client import SmartMemoryClient
-from smartmemory_client.errors import SmartMemoryNotFoundError, SmartMemoryValidationError
+from smartmemory_client.errors import (
+    SmartMemoryNotFoundError,
+    SmartMemoryValidationError,
+)
 
 BASE = os.getenv("INGEST_BG_SDK_BASE")
 USER = os.getenv("INGEST_BG_SDK_USER")
@@ -47,7 +50,9 @@ def _local(base):
 @pytest.fixture
 def client():
     _local(BASE)
-    with SmartMemoryClient(base_url=BASE, token=f"dev-bypass-{USER}", workspace_id=WORKSPACE) as c:
+    with SmartMemoryClient(
+        base_url=BASE, token=f"dev-bypass-{USER}", workspace_id=WORKSPACE
+    ) as c:
         yield c
 
 
@@ -71,8 +76,13 @@ def _text():
 
 def test_wait_value_is_checked_before_a_request():
     c = SmartMemoryClient(base_url="http://127.0.0.1:1", token="x")
-    for call in (lambda: c.add("a note", wait="done"), lambda: c.ingest("a note", wait="done")):
-        with pytest.raises(SmartMemoryValidationError, match="wait must be 'stored' or 'extracted'"):
+    for call in (
+        lambda: c.add("a note", wait="done"),
+        lambda: c.ingest("a note", wait="done"),
+    ):
+        with pytest.raises(
+            SmartMemoryValidationError, match="wait must be 'stored' or 'extracted'"
+        ):
             call()
 
 
