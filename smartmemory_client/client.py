@@ -55,6 +55,7 @@ from smartmemory_client import _save_transport as _transport
 from smartmemory_client._sse import iter_events
 from smartmemory_client.path_guard import path_id
 from smartmemory_client.workflows import WorkflowsMixin
+from smartmemory_client.audit_log import AuditLogMixin
 from smartmemory_client.receipt import Receipt, parse_receipt
 from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes lived here before 2.0)
     STAGE_CHAIN_CODES,
@@ -318,7 +319,7 @@ def _check_wait(wait: str) -> None:
         )
 
 
-class SmartMemoryClient(WorkflowsMixin):
+class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
     """
     SmartMemory HTTP Client
 
