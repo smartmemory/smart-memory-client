@@ -12,6 +12,7 @@ Features:
 For more information, see: https://github.com/smartmemory/smart-memory-client
 """
 
+import copy
 import json
 import logging
 import os
@@ -20,7 +21,18 @@ import warnings
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from time import perf_counter
-from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Literal,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 from urllib.parse import quote
 
 import httpx
@@ -40,7 +52,9 @@ from smartmemory_client.models.session import (
 )
 
 from smartmemory_client import _save_transport as _transport
+from smartmemory_client._sse import iter_events
 from smartmemory_client.path_guard import path_id
+from smartmemory_client.workflows import WorkflowsMixin
 from smartmemory_client.receipt import Receipt, parse_receipt
 from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes lived here before 2.0)
     STAGE_CHAIN_CODES,
@@ -53,9 +67,11 @@ from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes
     SmartMemoryClientError,
     SmartMemoryNotFoundError,
     SmartMemoryPermissionError,
+    SmartMemoryRateLimitError,
     SmartMemoryRoutingConflictError,
     RecallConflictError,
     ConflictCheckUndecidedError,
+    DecisionConflictError,
     SmartMemoryServerError,
     SmartMemoryTransportError,
     SmartMemoryValidationError,
@@ -155,6 +171,14 @@ def _exception_for_status(
             return ConflictCheckUndecidedError
         if _body_error_code(detail) == DecisionHistoryProtectedError.error_code:
             return DecisionHistoryProtectedError
+        if (
+            isinstance(wire, dict)
+            and isinstance(wire.get("detail"), dict)
+            and wire["detail"].get("error_code") == DecisionConflictError.error_code
+        ):
+            return DecisionConflictError
+    if status == 429:
+        return SmartMemoryRateLimitError
     if status == 404:
         return SmartMemoryNotFoundError
     if status in (401, 403):
@@ -286,7 +310,15 @@ class RemoteCallTiming:
     request_id: str
 
 
-class SmartMemoryClient:
+def _check_wait(wait: str) -> None:
+    """``wait`` is ``"stored"`` or ``"extracted"`` (docs FULL-ALIGN-1 G11); anything else is refused before a request."""
+    if wait not in ("stored", "extracted"):
+        raise SmartMemoryValidationError(
+            f"wait must be 'stored' or 'extracted', got {wait!r}"
+        )
+
+
+class SmartMemoryClient(WorkflowsMixin):
     """
     SmartMemory HTTP Client
 
@@ -398,6 +430,8 @@ class SmartMemoryClient:
         # / httpx.get calls never passed verify=, so verify_ssl was dead config.
         self._request_id_provider = request_id_provider
         self._on_remote_call = on_remote_call
+        # GRAPH-REFRESH-NOT-FULL-1: the last graph/full body and its ETag, keyed by (base_url, workspace, limit).
+        self._graph_full_cache: Dict[Any, Any] = {}
         self._client = httpx.Client(
             verify=verify_ssl,
             timeout=timeout,
@@ -724,9 +758,21 @@ class SmartMemoryClient:
         ] = None,
         embed: Optional[bool] = None,
         idempotency_key: Optional[str] = None,
+        extract_decisions: Optional[bool] = None,
+        wait: Optional[str] = None,
     ) -> Receipt:
         """
         Add a memory item to the system.
+
+        ``wait`` (INGEST-BG-SDK-1): ``None`` takes the service default, which on a hosted service is the quick
+        return (the note is stored, ruled, linked and embedded; ``receipt.processing_stage == "stored"`` and the
+        model reader finishes in the background; ``client.await_receipt(receipt, target="extracted")`` waits for
+        it). ``"stored"`` asks for that quick return explicitly. ``"extracted"`` holds the call until the model
+        reader is done (the receipt's ``processing_stage`` is ``"extracted"``). ``"extracted"`` with
+        ``use_pipeline=False`` is refused here before any request, as the service refuses it.
+
+        ``extract_decisions=False`` adds the note with decision extraction off (BUG-EXPORT-CLEAR-IMPORT-DUPLICATE-
+        DECISIONS-1; sent only when set, None keeps the service default).
 
         Args:
             item: Memory content (string) or MemoryItem object
@@ -796,6 +842,8 @@ class SmartMemoryClient:
             conversation_context,
             embed,
             idempotency_key=idempotency_key,
+            extract_decisions=extract_decisions,
+            wait=wait,
         )
 
     def add_detailed(
@@ -810,6 +858,8 @@ class SmartMemoryClient:
         ] = None,
         embed: Optional[bool] = None,
         idempotency_key: Optional[str] = None,
+        extract_decisions: Optional[bool] = None,
+        wait: Optional[str] = None,
     ) -> Receipt:
         """Same call and same :class:`Receipt` as ``add()`` (2.0.0: no longer the response dict).
 
@@ -827,6 +877,8 @@ class SmartMemoryClient:
             conversation_context,
             embed,
             idempotency_key=idempotency_key,
+            extract_decisions=extract_decisions,
+            wait=wait,
         )
 
     def _add_response(
@@ -841,6 +893,8 @@ class SmartMemoryClient:
         ] = None,
         embed: Optional[bool] = None,
         idempotency_key: Optional[str] = None,
+        extract_decisions: Optional[bool] = None,
+        wait: Optional[str] = None,
     ) -> Receipt:
         """Shared ``POST /memory/add`` for ``add`` and ``add_detailed``: returns the save receipt."""
         # Handle different input types
@@ -904,6 +958,15 @@ class SmartMemoryClient:
         # byte-identical to the pre-feature request.
         if embed is not None:
             body_dict["embed"] = embed
+        if extract_decisions is not None:
+            body_dict["extract_decisions"] = extract_decisions
+        if wait is not None:
+            _check_wait(wait)
+            if wait == "extracted" and not use_pipeline:
+                raise SmartMemoryValidationError(
+                    "wait='extracted' needs use_pipeline=True: a save that skips analysis is never extracted"
+                )
+            body_dict["wait"] = wait
 
         try:
             return self._save("/memory/add", body_dict, idempotency_key=idempotency_key)
@@ -1910,7 +1973,7 @@ class SmartMemoryClient:
             wait: ``"stored"`` or ``"extracted"`` asks the service to hold the answer until that milestone
                 (a completed wait is HTTP 200 with the same receipt and its ``result``). This replaces the
                 removed ``ingest_full()``: ``ingest(content, wait="extracted")`` returns the receipt whose
-                ``result`` carries the entities and relations. Omit it for the quick-return 202.
+                ``result`` carries the entities and relations. Omit it for the service default (on a hosted service the quick return: HTTP 200, ``processing_stage`` ``"stored"``, the model reader runs in the background; ``await_receipt(receipt, target="extracted")`` waits for it).
             idempotency_key: See :meth:`add`.
 
         Returns:
@@ -1933,10 +1996,8 @@ class SmartMemoryClient:
         Note:
             user_id is automatically determined from the JWT token.
         """
-        if wait is not None and wait not in ("stored", "extracted"):
-            raise SmartMemoryValidationError(
-                f"wait must be 'stored' or 'extracted', got {wait!r}"
-            )
+        if wait is not None:
+            _check_wait(wait)
         body_dict: Dict[str, Any] = {
             "content": content,
             "extractor_name": extractor_name,
@@ -2147,7 +2208,10 @@ class SmartMemoryClient:
             item_id: Memory item ID
 
         Returns:
-            List of neighbor information with item and link_type
+            List of neighbor rows (``smartmemory_client.models.NeighborRow``): ``item_id``, ``link_type``,
+            ``direction``, ``link_class``, and for a decision that replaced another also the links it inherits
+            (``inherited`` true, ``inherited_from`` and ``inherited_depth`` name the replaced decision holding the
+            link) and one ``SUPERSEDES`` row per decision it replaced or that replaced it.
 
         Example:
             ```python
@@ -2230,7 +2294,27 @@ class SmartMemoryClient:
             Dict with ``nodes``, ``edges``, ``node_count``, and ``edge_count``.
         """
         params = {"limit": limit} if limit is not None else None
-        return self._request("GET", "/memory/graph/full", params=params)
+        # GRAPH-REFRESH-NOT-FULL-1: send back the ETag of the last body for the same request; a 304 means the
+        # graph this caller would get now hashes to that same body, so the kept copy is returned (never stale).
+        key = (self.base_url, self.workspace_id, limit)
+        cached = self._graph_full_cache.get(key)
+        headers = {"If-None-Match": cached[0]} if cached else None
+        response = self._request(
+            "GET",
+            "/memory/graph/full",
+            params=params,
+            headers=headers,
+            return_response=True,
+        )
+        if response.status_code == 304 and cached:
+            return copy.deepcopy(cached[1])
+        body = response.json()
+        etag = response.headers.get("etag")
+        if isinstance(etag, str) and etag:
+            self._graph_full_cache = {key: (etag, copy.deepcopy(body))}
+        else:
+            self._graph_full_cache = {}
+        return body
 
     # ------------------------------------------------------------------
     # Vector visibility (WEB-VECTOR-SEARCH-TAB-1, contract: vector-contract.json)
@@ -2974,17 +3058,28 @@ class SmartMemoryClient:
         name: str,
         scopes: Optional[List[str]] = None,
         expires_in_days: Optional[int] = None,
+        workspace_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Create a new API key."""
+        """Create a new API key. The secret is in the answer once and never again.
+
+        ``workspace_id`` binds the key to that workspace: it acts only there. Leave it out (``None``) for a key that acts
+        in every workspace its owner reaches; the request then carries no workspace, exactly as before.
+        """
         body = {
             "name": name,
             "scopes": scopes or ["read:memories"],
             "expires_in_days": expires_in_days,
         }
+        if workspace_id:
+            body["workspace_id"] = workspace_id
         return self._request("POST", "/memory/api-keys", json_body=body)
 
     def list_api_keys(self) -> List[Dict[str, Any]]:
-        """List all API keys."""
+        """List the caller's own API keys (never the secrets).
+
+        Each row carries ``workspace_id``: the bound workspace, ``None`` when the key is not bound (the key is absent
+        when the server predates the field).
+        """
         return self._request("GET", "/memory/api-keys")
 
     def revoke_api_key(self, key_id: str) -> None:
@@ -5411,8 +5506,15 @@ class SmartMemoryClient:
         scope_go_lives: Optional[List[Dict[str, Any]]] = None,
         decided_by: Optional[str] = None,
         recommended_by: Optional[str] = None,
+        conflict_choices: Optional[Dict[str, Union[str, Dict[str, Any]]]] = None,
     ) -> Dict[str, Any]:
         """Create a new decision with provenance tracking.
+
+        The service checks the new text against the rules in force first. A contradiction raises
+        ``DecisionConflictError`` (409) and stores nothing: read ``.conflicts`` and ``.choices``, then call again with
+        ``conflict_choices={rule_id: "replace" | "keep_both" | "cancel"}`` naming exactly the rules it listed.
+        ``keep_both`` on a ``clash`` needs ``{"choice": "keep_both", "scope": "where the new rule applies"}``; at most
+        one ``replace``. Leaving ``conflict_choices`` out never skips the check.
 
         ``scope_go_lives`` carries a schedule of ``{scope, valid_from}`` entries.
         Site-only activation keeps the predecessor available to other sites.
@@ -5463,6 +5565,11 @@ class SmartMemoryClient:
             body["agent_id"] = agent_id
         body.update(_stated_by(decided_by, recommended_by))
         body.update(_scoped_options(scope_go_lives=scope_go_lives))
+        if conflict_choices is not None:
+            body["conflict_choices"] = {
+                rule_id: ({"choice": c} if isinstance(c, str) else dict(c))
+                for rule_id, c in conflict_choices.items()
+            }
         return self._request("POST", "/memory/decisions/create", json_body=body)
 
     def create_opinion(
@@ -5778,6 +5885,79 @@ class SmartMemoryClient:
             json_body={"reason": reason},
         )
 
+    def get_decision_effects(self, decision_id: str) -> Dict[str, Any]:
+        """Read the standing effects snapshot, including suggested links when supplied."""
+        source = path_id(decision_id, under="/memory/decisions/")
+        return self._request("GET", f"/memory/decisions/{source}/effects")
+
+    def preview_decision_effects(
+        self, text: str, *, as_of: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Preview an unsaved draft. An explicit ISO date must be today in the workspace."""
+        body = {"text": text}
+        if as_of is not None:
+            body["as_of"] = as_of
+        return self._request(
+            "POST", "/memory/decisions/effects/preview", json_body=body
+        )
+
+    def commit_decision_effects(
+        self, text: str, resolutions: Dict[str, Dict[str, str]]
+    ) -> Dict[str, Any]:
+        """Commit with a choice for each conflict ID. An unsettled conflict raises a 409 validation error."""
+        return self._request(
+            "POST",
+            "/memory/decisions/effects/commit",
+            json_body={"text": text, "resolutions": resolutions},
+        )
+
+    def add_decision_depends_on(
+        self, decision_id: str, target_id: str
+    ) -> Dict[str, Any]:
+        """Record that decision_id depends on target_id."""
+        source = path_id(decision_id, under="/memory/decisions/")
+        return self._request(
+            "POST",
+            f"/memory/decisions/{source}/depends-on",
+            json_body={"target_id": target_id},
+        )
+
+    def mark_decision_ripple_reviewed(
+        self, decision_id: str, note: str
+    ) -> Dict[str, Any]:
+        """Mark a rule flagged for review "reviewed, still fine" with a note (DECISION-RIPPLE-ALERT-1).
+
+        Answers the change that flags it now; a later change flags it again (a restore then a new retraction of the
+        source counts as a new change). A rule that is not flagged is a 409 ``nothing_to_review``; a rule whose source
+        was replaced more than 64 times (its effects review row carries ``chainCut: True``) is a 409
+        ``change_unsettled``; who may mark follows the workspace's review approval setting."""
+        source = path_id(decision_id, under="/memory/decisions/")
+        return self._request(
+            "POST",
+            f"/memory/decisions/{source}/ripple-review",
+            json_body={"note": note},
+        )
+
+    def confirm_decision_depends_on(
+        self, decision_id: str, target_id: str
+    ) -> Optional[Dict[str, Any]]:
+        """Confirm a suggested dependency."""
+        source = path_id(decision_id, under="/memory/decisions/")
+        target = path_id(target_id, under="/depends-on/")
+        return self._request(
+            "POST", f"/memory/decisions/{source}/depends-on/{target}/confirm"
+        )
+
+    def remove_decision_depends_on(
+        self, decision_id: str, target_id: str
+    ) -> Optional[Dict[str, Any]]:
+        """Remove a dependency from the decision."""
+        source = path_id(decision_id, under="/memory/decisions/")
+        target = path_id(target_id, under="/depends-on/")
+        return self._request(
+            "DELETE", f"/memory/decisions/{source}/depends-on/{target}"
+        )
+
     def _decision_view_get(
         self, path: str, *, params: Optional[Dict[str, Any]]
     ) -> Dict[str, Any]:
@@ -5794,6 +5974,7 @@ class SmartMemoryClient:
         limit: Optional[int] = None,
         before: Optional[Union[str, datetime]] = None,
         as_of: Optional[Union[str, datetime]] = None,
+        cursor: Optional[str] = None,
     ) -> Dict[str, Any]:
         """A decision's dated history, newest first (STUDIO-DECISION-VIEW-1).
 
@@ -5804,23 +5985,32 @@ class SmartMemoryClient:
         Args:
             decision_id: The decision whose history to read.
             limit: Entries to return, 1 to 500 (the service default is 100).
-            before: Only entries strictly older than this instant (paging: pass the last entry's ``at``).
+            cursor: The previous page's ``next_cursor``: the next page starts right after its last entry, so
+                entries recorded at the same instant are never skipped (BUG-DECISION-HISTORY-PAGE-TIE-1).
+            before: Deprecated. Only entries strictly older than this instant. Skips entries that share the
+                instant a page ended on; page with ``cursor`` instead.
             as_of: Only entries at or before this instant. Datetimes use UTC.
 
         Returns:
             Dict with ``decision_id``, ``entries`` (newest first; each has ``entry_kind`` ``version`` or
             ``event``, ``at``, ``action``, ``asked_by``, ``approved_by``, ``reason``, ``old_content``,
-            ``new_content``, ``related_decision_id``, ``related_visible``), ``start`` (``at``, ``kind``
-            ``recorded|migrated|unknown`` and a plain-words ``note``) and ``truncated`` (more entries exist).
+            ``new_content``, ``related_decision_id``, ``related_visible``; a ``ripple_reviewed`` entry also has
+            ``answered_change``: ``{kind, to, at}`` of the change the mark answered, or None), ``start`` (``at``, ``kind``
+            ``recorded|migrated|unknown`` and a plain-words ``note``), ``truncated`` (more entries exist) and
+            ``next_cursor`` (pass it as ``cursor`` for the next page; None on the last page).
 
         Raises:
             SmartMemoryNotFoundError: 404, no such decision here (another workspace and a decision you
                 cannot read answer the same).
-            SmartMemoryValidationError: 400 ``invalid_before``, ``invalid_as_of``, or ``invalid_limit``.
+            SmartMemoryValidationError: 400 ``invalid_before``, ``invalid_as_of``, ``invalid_limit`` or
+                ``invalid_cursor`` (a cursor this history did not return).
         """
         return self._decision_view_get(
             f"/memory/decisions/{path_id(decision_id, under='/memory/decisions/')}/history",
-            params=_scoped_options(limit=limit, before=before, as_of=as_of) or None,
+            params=_scoped_options(
+                limit=limit, before=before, as_of=as_of, cursor=cursor
+            )
+            or None,
         )
 
     def get_decision_sites(
@@ -5889,6 +6079,30 @@ class SmartMemoryClient:
                 since=since, status=status, limit=limit, offset=offset
             )
             or None,
+        )
+
+    def get_decision_digest(
+        self,
+        since: Union[str, datetime],
+        until: Union[str, datetime],
+    ) -> Dict[str, Any]:
+        """What happened to the team's rules between two times (DECISION-WEEKLY-DIGEST-1).
+
+        Args:
+            since: Window start, inclusive. Datetimes use UTC; a naive one is read as UTC.
+            until: Window end, exclusive. After ``since`` and at most 31 days after it.
+
+        Returns:
+            Dict with ``decided``, ``changed`` and ``conflicts`` (each a list of items with ``text``, ``reason`` and
+            ``link``), ``quiet`` (nothing in any group), ``coverage`` (rules with no recorded time, placed in no
+            window), ``truncated``, ``since`` and ``until``. Only rules the whole workspace team can read are listed.
+
+        Raises:
+            SmartMemoryValidationError: 400 ``invalid_window``.
+        """
+        return self._decision_view_get(
+            "/memory/decisions/digest",
+            params=_scoped_options(since=since, until=until),
         )
 
     def reinforce_decision(self, decision_id: str, evidence_id: str) -> Dict[str, Any]:
@@ -6057,7 +6271,10 @@ class SmartMemoryClient:
                 Omitted means now. An unparseable value is a 400 ``invalid_as_of``.
 
         Returns:
-            Dict with decision, reasoning_trace, evidence, superseded.
+            Dict with decision, reasoning_trace, evidence, superseded, superseded_by and
+            ``inherited_links`` (``smartmemory_client.models.InheritedLink``): the links this decision
+            inherits from the decisions it replaced, each naming ``inherited_from``; never listed in its
+            own ``evidence``. With ``as_of``, only links written by then.
         """
         return self._request(
             "GET",
@@ -6684,19 +6901,53 @@ class SmartMemoryClient:
             return None
         return result.get("value") if isinstance(result, dict) else None
 
-    def export_okf(self) -> bytes:
+    def export_okf(self, *, vectors: Optional[bool] = None) -> bytes:
         """Export this workspace as a gzipped OKF bundle.
 
-        Needs workspace admin or tenant admin: any other caller gets a 403.
+        Needs workspace admin or tenant admin: any other caller gets a 403. ``vectors`` (server default true) adds each
+        item's stored vector, so an import with the same embedder skips re-embedding; false gives a smaller file
+        (BUG-OKF-IMPORT-SLOW-1).
         """
-        response = self._request("GET", "/memory/okf/export", return_response=True)
+        params = (
+            None if vectors is None else {"vectors": "true" if vectors else "false"}
+        )
+        response = self._request(
+            "GET", "/memory/okf/export", params=params, return_response=True
+        )
         return response.content
 
-    def import_okf(self, archive: bytes) -> dict:
-        """Import a gzipped OKF bundle into this workspace."""
+    def import_okf(
+        self,
+        archive: bytes,
+        *,
+        background: bool = False,
+        carry_loosened_settings: bool = False,
+    ) -> dict:
+        """Import a gzipped OKF bundle into this workspace.
+
+        The import merges into what is already there (BUG-EXPORT-CLEAR-IMPORT-DUPLICATE-DECISIONS-1). The result adds
+        ``created``, ``merged``, ``links_added``, ``replacements_restored`` and ``replacements_not_restored`` to
+        ``imported``, ``failed``, ``workspace_id`` and ``warnings``; ``imported`` = ``created`` + ``merged``. A file
+        with vectors adds ``vectors_in_file``, ``vectors_reused``, ``vectors_refused`` and ``vectors_sampled``.
+
+        ``background=True`` (BUG-OKF-IMPORT-SLOW-1) answers at once with ``run_id``, ``status``, ``total`` and
+        ``deadline_at`` and writes in the background; read progress and the result with ``okf_import_job(run_id)``.
+
+        ``carry_loosened_settings=True`` (IMPORT-CARRY-LOOSENED-SETTINGS-1) asks to carry the file's settings that
+        loosen (for example ``review.supersession = retire``). The server honours it only for an API key with the
+        ``admin:settings`` scope importing an export of its own account; otherwise each such setting is named in
+        ``settings.not_applied`` with the reason. ``settings.carry_loosened`` reports ``requested``, ``honoured`` and
+        ``why_not``.
+        """
+        params = {}
+        if background:
+            params["background"] = "true"
+        if carry_loosened_settings:
+            params["carry_loosened_settings"] = "true"
         return self._request(
             "POST",
             "/memory/okf/import",
+            params=params or None,
             files={
                 "file": (
                     "smartmemory-okf-import.tar.gz",
@@ -6705,6 +6956,14 @@ class SmartMemoryClient:
                 )
             },
         )
+
+    def okf_import_job(self, run_id: str) -> dict:
+        """Progress and result of a background OKF import (BUG-OKF-IMPORT-SLOW-1).
+
+        ``status`` is ``queued``, ``running``, ``completed``, ``failed``, ``abandoned`` (importing the same file again
+        finishes it) or ``unknown_run_id``; ``done`` of ``total`` items are settled; ``result`` once completed.
+        """
+        return self._request("GET", f"/memory/okf/jobs/{quote(run_id, safe='')}")
 
     def import_chat_export(
         self,
@@ -6840,7 +7099,13 @@ class SmartMemoryClient:
             ``{"answer": str, "reasoning": str,
             "evidence": [{"item_id", "content", "memory_type", "created_at"}],
             "relations": [{"source", "type", "target", "source_id", "target_id"}],
-            "used_evidence_ids": [str], "grounded": bool}``
+            "used_evidence_ids": [str], "grounded": bool,
+            "decision": {"decision_id", "content", "status", "effective_at",
+            "replaced": [{"decision_id", "content", "reason"}], "reason", "match",
+            "rationale", "in_force_on"?} | None,
+            "lanes_failed": [str], "answer_lead": str | None,
+            "related_decisions": [{"id", "text"}], "related_notes": [{"id", "text"}],
+            "answer_notice": str | None}``
             — see the DIST-LITE-9 ask contract. Relation rows carry both display
             labels and graph node ids, so a UI can focus the edge that was used.
             ``used_evidence_ids`` are the evidence ids the answer cites, in
@@ -6848,6 +7113,26 @@ class SmartMemoryClient:
             ``answer`` is "No stored record matches this question."; when the model
             cites none of its evidence, it is "The answer could not be tied to a
             stored record." In both cases ``grounded`` is False.
+            ``decision`` (hosted, SAME-ANSWER-U4) is the current decision that
+            matches the question, built from the stored record (the rule, what it
+            replaced, the recorded reason); it is also evidence item 1, and None
+            when no current decision matches. On a question about one day ("on 1
+            January 2026") it is the decision in force on that day, which may have
+            been replaced since: ``in_force_on`` is that day (YYYY-MM-DD) and
+            ``status`` may be ``superseded``; ``in_force_on`` is absent on any other
+            question. ``rationale`` is the decision's recorded rationale (empty
+            when none). ``lanes_failed`` names the search
+            lanes that failed for this answer (``decision-match`` when the
+            decision match could not be read); non-empty means it may be partial.
+            ``related_decisions`` and ``related_notes`` (hosted,
+            DEMO-1204-ASK-RELATED-LISTS-1) are ``[{"id", "text"}]``: when no decision
+            is recorded (``answers.no_decision = strict``) they hold the related
+            decisions and notes the ``answer`` string quotes, same order, and
+            ``answer_lead`` is its opening sentence; empty lists and None otherwise,
+            and absent from Lite and older servers.
+            ``answer_notice`` (same unit) holds any lines added to the end of
+            ``answer`` after it was composed (a waiting suggested rule), shown
+            below the lists; None when nothing was added.
 
         Raises:
             SmartMemoryValidationError: blank question or an out-of-range limit.
@@ -6865,6 +7150,81 @@ class SmartMemoryClient:
         if reasoning is not True:
             body["reasoning"] = reasoning
         return self._request("POST", "/memory/ask", json_body=body)
+
+    def ask_stream(
+        self,
+        question: str,
+        limit: int = 5,
+        reasoning: bool = True,
+    ) -> Iterator[Tuple[str, Dict[str, Any]]]:
+        """``ask``, streamed (``POST /memory/ask/stream``, PERF-FIX-ASK-STREAM-1): yields ``(event, data)`` as they arrive.
+
+        Events, in order: ``("facts", {...})`` once, before the server calls the model: ``evidence``, ``relations``,
+        ``decision``, ``lanes_failed``, the hosted no-decision fields and ``answer_pending`` (True when the model is
+        called next). Then ``("answer_delta", {"text": ...})`` zero or more times: the answer's words as the model
+        writes them, never the reasoning. Then ``("done", {...})`` once: exactly the dict ``ask`` returns for the same
+        question. Show ``done``'s answer at the end: the deltas are only an early view of it.
+
+        Raises:
+            The same errors as ``ask``, before the first event (a refused question, a server error) or in place of
+            ``done`` when the server ends the stream with an ``error`` event (for example the model failed after the
+            facts were sent). After such an error, drop the facts you showed.
+
+        Hide rule: a question already in flight when a workspace is hidden may finish; every question started after
+        the hide is refused. Nothing after the server's final recheck fails open: when it fails, the stream ends with
+        ``error`` (raised here), never ``done``. Facts already received are not recalled by a later hide.
+
+        Example:
+            ```python
+            for event, data in client.ask_stream("When does the Team plan launch?"):
+                if event == "facts":
+                    show_evidence(data["evidence"])
+                elif event == "answer_delta":
+                    print(data["text"], end="", flush=True)
+                elif event == "done":
+                    print("\n" + data["answer"])
+            ```
+        """
+        body: Dict[str, Any] = {"question": question, "limit": limit}
+        if reasoning is not True:
+            body["reasoning"] = reasoning
+        headers = {"X-Workspace-Id": self.workspace_id, "Accept": "text/event-stream"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        try:
+            with self._client.stream(
+                "POST",
+                f"{self.base_url}/memory/ask/stream",
+                json=body,
+                headers=headers,
+                timeout=self._effective_timeout(),
+            ) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    response.raise_for_status()
+                for event, data in iter_events(response.iter_lines()):
+                    if event == "error":
+                        status = int(data.get("status") or 500)
+                        detail = json.dumps(data.get("body"))
+                        raise _exception_for_status(status, detail)(
+                            f"Request failed: ask stream ended with an error ({status}) - Detail: {detail}",
+                            status_code=status,
+                            detail=detail,
+                        )
+                    yield event, data
+                    if event == "done":
+                        return
+        except httpx.HTTPStatusError as e:
+            status = e.response.status_code
+            error_detail = e.response.text
+            raise _exception_for_status(status, error_detail)(
+                f"Request failed: {e} - Detail: {error_detail}",
+                status_code=status,
+                detail=error_detail,
+                retry_after_s=_retry_after_s(e.response),
+            ) from e
+        except httpx.TransportError as e:
+            raise SmartMemoryTransportError(f"Request failed: {str(e)}") from e
 
     def _request(
         self,
@@ -6901,7 +7261,9 @@ class SmartMemoryClient:
                 url,
                 **request_kwargs,
             )
-            response.raise_for_status()
+            # A 304 is an answer, not an error, for a caller that sent a validator and reads the response itself.
+            if not (return_response and response.status_code == 304):
+                response.raise_for_status()
             if return_response:
                 return response
             if response.status_code == 204:

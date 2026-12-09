@@ -86,6 +86,53 @@ class TestAsk:
         }
 
     @patch("httpx.Client.request")
+    def test_dated_decision_block_keeps_its_day(
+        self, mock_request: MagicMock, client: SmartMemoryClient
+    ):
+        """BUG-ASK-LIMIT1-SOURCE-NOTE-OUTRANKS-DECISION-1: on a question about one day the
+        decision is the one in force then (``in_force_on``, ``status`` superseded); the
+        client hands it back untouched."""
+        decision = {
+            "decision_id": "d_cap30",
+            "content": "Enrolment cap of 30 per site.",
+            "status": "superseded",
+            "effective_at": "2025-12-03",
+            "replaced": [],
+            "reason": "",
+            "match": "meaning",
+            "rationale": "",
+            "in_force_on": "2026-01-01",
+        }
+        mock_request.return_value = _build_response(
+            200, json_data={**ASK_RESPONSE, "decision": decision}
+        )
+
+        result = client.ask("What was our enrolment cap on 1 January 2026?")
+
+        assert result["decision"] == decision
+
+    @patch("httpx.Client.request")
+    def test_related_lists_pass_through_beside_the_answer(
+        self, mock_request: MagicMock, client: SmartMemoryClient
+    ):
+        """DEMO-1204-ASK-RELATED-LISTS-1: the related decisions and notes come back as
+        lists, untouched, beside the unchanged answer string."""
+        related = {
+            "answer": 'No decision is recorded on this. Related decisions: "Deviation logging, v1.1" [dec_log].',
+            "answer_lead": "No decision is recorded on this.",
+            "related_decisions": [{"id": "dec_log", "text": "Deviation logging, v1.1"}],
+            "related_notes": [],
+            "answer_notice": "A suggested rule is waiting for confirmation: Weekend visits need sign-off.",
+        }
+        mock_request.return_value = _build_response(
+            200, json_data={**ASK_RESPONSE, **related}
+        )
+
+        result = client.ask("What's the visit window on weekends?")
+
+        assert {key: result[key] for key in related} == related
+
+    @patch("httpx.Client.request")
     def test_limit_is_forwarded(
         self, mock_request: MagicMock, client: SmartMemoryClient
     ):

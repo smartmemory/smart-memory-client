@@ -105,3 +105,64 @@ class TestGraphAPIMethods:
             mock_request.call_args.args[1] == "http://localhost:9001/memory/graph/full"
         )
         assert mock_request.call_args.kwargs["params"] == {"limit": 25}
+
+
+class TestGraphFullConditional:
+    """GRAPH-REFRESH-NOT-FULL-1: get_graph_full sends the last ETag back and reuses its body on a 304."""
+
+    @staticmethod
+    def _resp(status, body=None, etag=None):
+        response = MagicMock()
+        response.status_code = status
+        response.json.return_value = body
+        response.headers = {"etag": etag} if etag else {}
+        if status == 304:
+            response.raise_for_status.side_effect = AssertionError(
+                "a 304 must not be raised"
+            )
+        return response
+
+    @patch("httpx.Client.request")
+    def test_second_call_sends_if_none_match_and_reuses_body_on_304(
+        self, mock_request, client
+    ):
+        body = {
+            "nodes": [{"item_id": "n1"}],
+            "edges": [],
+            "node_count": 1,
+            "edge_count": 0,
+        }
+        mock_request.side_effect = [
+            self._resp(200, body, '"abc"'),
+            self._resp(304, None, '"abc"'),
+        ]
+        first = client.get_graph_full()
+        first_headers = mock_request.call_args.kwargs["headers"]
+        assert "If-None-Match" not in first_headers
+        second = client.get_graph_full()
+        assert mock_request.call_args.kwargs["headers"]["If-None-Match"] == '"abc"'
+        assert second == first == body
+        second["nodes"].append(
+            {"item_id": "mutated"}
+        )  # a caller's edit never leaks into the kept copy
+        mock_request.side_effect = [self._resp(304, None, '"abc"')]
+        assert client.get_graph_full() == body
+
+    @patch("httpx.Client.request")
+    def test_changed_graph_replaces_the_kept_body(self, mock_request, client):
+        old = {"nodes": [], "edges": [], "node_count": 0, "edge_count": 0}
+        new = {
+            "nodes": [{"item_id": "n2"}],
+            "edges": [],
+            "node_count": 1,
+            "edge_count": 0,
+        }
+        mock_request.side_effect = [
+            self._resp(200, old, '"v1"'),
+            self._resp(200, new, '"v2"'),
+            self._resp(304, None, '"v2"'),
+        ]
+        assert client.get_graph_full() == old
+        assert client.get_graph_full() == new
+        assert client.get_graph_full() == new
+        assert mock_request.call_args.kwargs["headers"]["If-None-Match"] == '"v2"'

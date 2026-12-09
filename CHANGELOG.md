@@ -6,6 +6,144 @@
 
 - `SmartMemoryClient.explain` docstring: a `versions` row with `hash_withheld: True` has `content_hash` and `chain_hash` null by the server's served hash policy (contract: smart-memory-docs `PLAT-AUDITABLE-MEMORY-1/explain-contract.json`, `ExplainVersion.hash_withheld`, `ChainRule.served_hash_policy`). Not a legacy row, not tampering. The client returns the response dict unchanged: it has no typed explain or audit model and no client-side chain verifier, so no code changes.
 
+## Unreleased - `wait` on `add`, background-save wording (INGEST-BG-SDK-1, 2026-12-09)
+
+`SmartMemoryClient.add()` and `add_detailed()` take `wait="stored"|"extracted"` (sent only when set, like `ingest()`'s existing `wait`). Without it a hosted service answers once the note is stored (`receipt.processing_stage == "stored"`) and reads it with the model in the background: `client.await_receipt(receipt, target="extracted")` waits for the rest, and `wait="extracted"` holds the call until the model reader is done. `wait="extracted"` with `use_pipeline=False` and any other `wait` value raise `SmartMemoryValidationError` before a request. The `ingest()` docstring no longer says "quick-return 202" (the service answers 200 with the stored receipt). Tests: `tests/test_ingest_bg_client.py` (frozen note B8, real service and extract reader on a local stack).
+
+## 2.0.26
+
+- Version copied from the smartmemory-core 2.0.26 release (single-source lockstep).
+
+## 2.0.25
+
+- Version copied from the smartmemory-core 2.0.25 release (single-source lockstep).
+
+## 2.0.24
+
+- Version copied from the smartmemory-core 2.0.24 release (single-source lockstep).
+## Unreleased - `mark_decision_ripple_reviewed` (DECISION-RIPPLE-ALERT-1 slice 1, 2026-12-06)
+
+`SmartMemoryClient.mark_decision_ripple_reviewed(decision_id, note)` marks a rule the effects read flags for review "reviewed, still fine" (`POST /memory/decisions/{id}/ripple-review`). A rule that is not flagged raises `SmartMemoryValidationError` (409 `nothing_to_review`); a caller the workspace's review approval refuses raises `SmartMemoryPermissionError`.
+
+- fix r1 (review r1 M1-M3): docstrings name the 409 `change_unsettled` refusal (source replaced more than 64 times; its effects review row carries `chainCut: True`) and the history entry's `answered_change`; the vendored effects contract gains `Review.chainCut`; a test for the new refusal.
+
+## 2.0.23
+
+- Version copied from the smartmemory-core 2.0.23 release (single-source lockstep).
+
+## Unreleased - workflows, placements and moves (SM-WORKFLOW-CLIENTS-1, 2026-12-05)
+
+- feat: `workflows_list/create/get/update/list_versions/propose_change/accept/dismiss/archive` and `placements_create/list/get/delete/append_move/list_moves/for_item` read and write the SM-WORKFLOW-SERVICE-1 routes (`/memory/workflows*`, `/memory/placements*`, `/memory/items/placements`). Typed shapes in `smartmemory_client.models.workflows` (TypedDicts: `Workflow`, `WorkflowPlacement`, `WorkflowMove` and the page answers).
+- feat: `placements_history(item_ref)`: every move of an item across the workflows the caller may see, newest first, each with who, when and which workflow; reads every page and the full move list of a truncated placement.
+- feat: `admin_open="<reason>"` on reads opens another member's private workflow on purpose (sent as `X-Workflow-Admin-Open`, logged by the service); without it such an id answers 404 exactly like an id that does not exist. `workflow_error_code(exc)` reads the contract code (`workflow_not_found`, `version_conflict`, `move_immutable` ...).
+- test: `tests/test_client_workflows.py` (every route on the wire, typed errors), `tests/integration/test_workflows_roundtrip.py` (notes B6 and P1 against a running service).
+
+## Unreleased - `create_api_key` can bind a key to a workspace (SVC-API-KEY-WORKSPACE-1, 2026-12-05)
+
+- feat: `create_api_key(..., workspace_id=None)` sends `workspace_id` when given; without it the request is unchanged. `list_api_keys()` rows carry `workspace_id` (`null` = not bound; absent on an older server).
+- test: `tests/test_client_api_key_workspace.py`.
+
+## 2.0.22
+
+- Version copied from the smartmemory-core 2.0.22 release (single-source lockstep).
+
+## 2.0.21
+
+- Version copied from the smartmemory-core 2.0.21 release (single-source lockstep).
+
+## Unreleased - `get_decision_digest`: what happened to the team's rules in a window (DECISION-WEEKLY-DIGEST-1, 2026-12-03)
+
+- feat: `SmartMemoryClient.get_decision_digest(since, until)` reads `GET /memory/decisions/digest`: the rules decided, changed and now in dispute between two times, each with its reason and link, plus `quiet`, `coverage` and `truncated`. A window that is backwards, unreadable or longer than 31 days raises `SmartMemoryValidationError` with `error_code` `invalid_window`.
+- test: the service's `tests/security/test_decision_digest_route.py` runs it against the real route.
+
+## 2.0.20
+
+What changes for a user: `ask_stream` reads the new streaming Ask route (the notes found first, then the answer's words, then the final answer).
+
+## Unreleased - `ask_stream`: Ask's facts first, then the answer's words (PERF-FIX-ASK-STREAM-1, 2026-12-03)
+
+- feat: `SmartMemoryClient.ask_stream(question, limit=5, reasoning=True)` reads `POST /memory/ask/stream` and yields `(event, data)`: `facts` once (before the server calls the model), `answer_delta` (`{"text"}`) as the words arrive, then `done`, exactly what `ask` returns. Errors are `ask`'s: before the first event, or in place of `done` when the stream ends with an `error` event (then drop the facts you showed).
+- `smartmemory_client/_sse.py`: a small server-sent events reader.
+- test: the service's `tests/security/test_ask_stream_http.py` runs `ask_stream` against the real route (order, `done` equals `ask`, another tenant's notes never appear, a 502 after the facts raises `SmartMemoryServerError`, a blank question is refused before any event).
+- fix r1 (PERF-FIX-ASK-STREAM-1 pre-land review, the owner's pick (a)): `ask_stream`'s docstring states the server's hide rule: a question already in flight when a workspace is hidden may finish; every question started after the hide is refused. Nothing after the final recheck fails open (an `error`, raised, never `done`).
+
+## 2.0.19
+
+- Version copied from the smartmemory-core 2.0.19 release (single-source lockstep).
+
+## 2.0.18
+
+- Version copied from the smartmemory-core 2.0.18 release (single-source lockstep).
+
+## Unreleased - IMPORT-CARRY-LOOSENED-SETTINGS-1 (2026-12-02)
+
+- `import_okf(archive, carry_loosened_settings=True)` sends `carry_loosened_settings=true`. The server honours it only for an API key with the `admin:settings` scope importing an export of its own account; otherwise each loosening setting stays named in `settings.not_applied` with the reason. `settings.carry_loosened` reports `requested`, `honoured`, `why_not`. Off by default. Test: `tests/test_okf_portability.py`.
+## Unreleased - `ask()` documents the related decisions and notes lists (DEMO-1204-ASK-RELATED-LISTS-1, 2026-12-02)
+
+- `SmartMemoryClient.ask` passes `answer_lead`, `related_decisions` and `related_notes` (`[{"id", "text"}]`) through from the hosted response; the docstring describes them. `answer` is unchanged.
+- test: `tests/test_ask.py`.
+- fix r1: the docstring describes `answer_notice` (lines appended to `answer` after composition).
+
+## Unreleased - Every package carries core's version again (OPS-RELEASE-SYNC-VERSIONS-1, 2026-12-01)
+
+- `sync-core.yml` runs again on core's `core-released` dispatch and only commits the version (VERSION, CHANGELOG heading); the GitHub release, PyPI publish dispatch and Maya dispatch it had are removed. New `scripts/check-version.sh` refuses a version that differs from core's; `publish.yml` runs it before publishing (skipped with a warning on a reconciliation override).
+- Review fixes: `sync-core.yml` always works on `main` (a run from another branch may only dry-run) and pushes exactly one version commit; `publish.yml` checks a reconciliation override too (it must be a released core version and the ref must carry it).
+- New `scripts/check-workflow-triggers.sh`: fails if a deploy or publish workflow has any trigger other than `workflow_dispatch`, or another workflow calls or dispatches one; `sync-core.yml` runs it on `main` before its push.
+
+## 2.0.11
+
+## Unreleased - GRAPH-REFRESH-NOT-FULL-1
+
+- `get_graph_full(limit=None)`: sends `If-None-Match` with the ETag of the last body for the same base URL, workspace and limit. On `304 Not Modified` it returns a copy of the kept body, so an unchanged graph costs no body on the wire. Internal `_request(..., return_response=True)` now lets a 304 through instead of raising. Test: `tests/test_graph_api_methods.py`.
+
+## Unreleased - BUG-ASK-LIMIT1-SOURCE-NOTE-OUTRANKS-DECISION-1
+
+- `ask(...)`: the `decision` block documents `in_force_on` and `rationale`. On a question about one day ("on 1 January 2026") the decision is the one in force on that day, which may have been replaced since: `in_force_on` is that day (YYYY-MM-DD) and `status` may be `superseded`. `in_force_on` is absent on any other question. The client returns the service JSON unchanged. Test: `tests/test_ask.py::TestAsk::test_dated_decision_block_keeps_its_day`.
+
+## Unreleased - DECISION-CREATE-CONFLICT-CHECK-ALL-PATHS-1
+
+- `create_decision(..., conflict_choices=None)`: the service now checks a new decision against the rules in force. A contradiction raises `DecisionConflictError` (a `SmartMemoryValidationError`, HTTP 409 `decision_conflict`) and stores nothing. `.conflicts` lists the rules (`id`, `content`, `kind` replaces|clash, `why`), `.choices` the answers. Call again with `conflict_choices={rule_id: "replace" | "keep_both" | "cancel"}` (or `{"choice": "keep_both", "scope": "..."}`) naming exactly the rules listed.
+
+## 2.0.9
+
+## Unreleased - TEST-MCP-CLIENT-BOARD-TRIAGE-1 (tests only, 2026-11-28)
+
+- Removed the save-then-read census (`tests/test_save_then_read_census.py`, `scripts/save_then_read_census.py`, `tests/data/save_then_read_census.json`): a census over this repo's own tests, red since before TEST-TEARDOWN-1. The prepared waits stay covered by `tests/test_public_wait.py`. Same change in smart-memory-mcp.
+- `test_client_conn_reuse.py`: the loopback server fixture clears proxy settings and sets `NO_PROXY` for 127.0.0.1. A proxy (environment or macOS system settings) opened one upstream connection per call, so the reuse rows were red although the SDK reused its connection. The rows still fail on a client that opens a connection per call.
+- `test_client.py`: `test_health_check`, `test_add_memory_requires_auth` and `test_search_requires_auth` run on a real loopback HTTP server instead of a live service on localhost:9001, so they no longer skip. The auth rows now assert the typed `SmartMemoryPermissionError` with status 401 and that no credentials were sent.
+- Moved `tests/integration/test_decision_history_cursor_walk.py` (note H2, skipped without a seed file nothing wrote) to smart-memory-service `tests/security/test_decision_history_cursor_notes_route.py::TestHistoryCursorNotes::test_h2_client_cursor_walk_returns_all_six_once_in_order`.
+- Fix r1 (review r1): `test_add_memory_requires_auth` / `test_search_requires_auth` name their real-service cover, smart-memory-service `tests/security/test_sdk_requires_auth_route.py`. New `tests/test_prepared_waits.py` keeps the census's prepared-wait check (body unchanged) over the deferred rows, now in `tests/data/prepared_waits.json`.
+
+## Unreleased
+
+- `ask` documents two new response fields from the hosted API (SAME-ANSWER-U4): `decision`, the current decision that matches the question (rule, what it replaced, the reason), and `lanes_failed`, the search lanes that failed for the answer.
+
+## Unreleased - Decision effects
+
+- Read, preview and commit decision effects with per-conflict resolutions. Add, confirm and remove dependencies. HTTP 429 raises `SmartMemoryRateLimitError`, a subclass of `SmartMemoryClientError`.
+
+- TEST-TEARDOWN-1 fix round 1 (2026-11-25): put back `test_save_then_read_census.py::test_the_engine_is_pinned_by_its_hash` (it also checks that an engine edit changes the hash) and `test_client_conn_reuse.py::test_no_other_module_in_the_package_opens_connections` (recorded flip). Four removed, not six.
+- TEST-TEARDOWN-1: Remove five source and census checks and one duplicate metadata-filter case from the Python SDK tests.
+
+## 2.0.7
+
+## Unreleased - BUG-DECISION-HISTORY-PAGE-TIE-1: history cursor (2026-11-23)
+
+- `get_decision_history(..., cursor=...)`: pass the previous page's `next_cursor`; entries recorded at one instant are no longer skipped. `before` is deprecated (lossy at ties) and still sent as before. 400 `invalid_cursor` surfaces as `SmartMemoryValidationError.error_code`. New `tests/integration/test_decision_history_cursor_walk.py` (note H2, real HTTP, needs `SM_DV_HISTORY_SEED`).
+
+## Unreleased - BUG-SUPERSEDE-ISOLATES-REPLACEMENT-1: typed link rows for neighbors and decision provenance (2026-11-23)
+
+- New `smartmemory_client.models.NeighborRow` and `InheritedLink` (TypedDict, typing only; the client still returns dicts). `get_neighbors` rows carry `link_class`, `inherited`, `inherited_from`, `inherited_depth`; `get_provenance_chain` carries `inherited_links`. Contract: `smart-memory-docs/docs/features/BUG-SUPERSEDE-ISOLATES-REPLACEMENT-1/inherited-links-contract.json`. Needs the service change of the same unit.
+## Unreleased - BUG-OKF-IMPORT-SLOW-1: background import and export vectors option (2026-11-23)
+
+- `import_okf(archive, background=True)`, new `okf_import_job(run_id)`, `export_okf(vectors=False)`.
+
+## Unreleased - BUG-EXPORT-CLEAR-IMPORT-DUPLICATE-DECISIONS-1: add without re-mined decisions, import merge counts (2026-11-23)
+
+- `add(..., extract_decisions=False)` (also `add_detailed`): adds the note with decision extraction off (`POST /memory/add` `extract_decisions`). Sent only when set.
+- `import_okf` docstring names the merge counts the service now returns: `created`, `merged`, `links_added`, `replacements_restored`, `replacements_not_restored`.
+- Tests: `tests/test_embed_control_and_supersede_link.py` (forwarded when set, omitted when not).
+
 ## 2.0.4
 
 ## Unreleased - BUG-FAIL-IF-CONFLICTED-SOURCE-DATE-1: a strict read that could not decide raises its own error (2026-11-21)

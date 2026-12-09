@@ -52,6 +52,29 @@ jobs:
           print(f"Publishing smartmemory-client {version} from this ref without committing VERSION")
           PY
       
+      # Every publish passes the version check, a reconciliation run too (review r1 M4).
+      # Normal run: against core's latest release. Version override: the override must itself
+      # be a released smartmemory-core version, and this ref's files and CHANGELOG must carry it
+      # (pick the release tag of that version as the ref).
+      - name: Refuse a version that differs from core's (OPS-RELEASE-SYNC-VERSIONS-1)
+        env:
+          OVERRIDE: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "$OVERRIDE" ]; then
+            if ! [[ "$OVERRIDE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Bad version override '$OVERRIDE'"; exit 1
+            fi
+            if ! curl -fsS -o /dev/null "https://pypi.org/pypi/smartmemory-core/${OVERRIDE}/json"; then
+              echo "::error::Override $OVERRIDE is not a released smartmemory-core version; refusing."; exit 1
+            fi
+            CORE_VERSION="$OVERRIDE"
+          else
+            # core's released version, read from public PyPI (no credential).
+            CORE_VERSION="$(curl -fsS https://pypi.org/pypi/smartmemory-core/json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])')"
+          fi
+          bash scripts/check-version.sh "$CORE_VERSION"
+
       - name: Build package
         run: python -m build
       

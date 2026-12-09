@@ -38,9 +38,11 @@ from smartmemory_client.client import (
     SmartMemoryClientError,
     SmartMemoryNotFoundError,
     SmartMemoryPermissionError,
+    SmartMemoryRateLimitError,
     SmartMemoryRoutingConflictError,
     RecallConflictError,
     ConflictCheckUndecidedError,
+    DecisionConflictError,
     DecisionHistoryProtectedError,
     SmartMemoryValidationError,
     SmartMemoryServerError,
@@ -48,6 +50,7 @@ from smartmemory_client.client import (
     SmartMemoryUnsupportedError,
 )
 from smartmemory_client.errors import WriteOutcomeUnknown
+from smartmemory_client.workflows import workflow_error_code
 from smartmemory_client.models import (
     ConversationContextModel,
     MemoryItem,
@@ -82,10 +85,12 @@ __all__ = [
     "SmartMemoryClientError",
     "SmartMemoryNotFoundError",
     "SmartMemoryPermissionError",
+    "SmartMemoryRateLimitError",
     "SmartMemoryValidationError",
     "SmartMemoryRoutingConflictError",
     "RecallConflictError",
     "ConflictCheckUndecidedError",
+    "DecisionConflictError",
     "DecisionHistoryProtectedError",
     "SmartMemoryServerError",
     "SmartMemoryUnsupportedError",
@@ -97,5 +102,6 @@ __all__ = [
     "RoutingExplain",
     "RoutingPrefs",
     "routing_echo",
+    "workflow_error_code",
     "__version__",
 ]
