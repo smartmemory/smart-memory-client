@@ -173,3 +173,48 @@ class TestExplain:
             "chain_verified": None,
         }
         assert sorted(required) == sorted(payload.keys())
+
+
+class TestExplainHashWithheld:
+    """BUG-DV-UNAVAILABLE-FINGERPRINT-1 case 22: an SDK that predates the
+    served hash policy parses every answer and reports no verification of its
+    own. explain returns the body unchanged, hash_withheld rows included, and
+    chain_verified exactly as served."""
+
+    def _payload(self, chain_verified):
+        return {
+            "item": {"id": "m1"},
+            "versions": [
+                {"version": 1, "content_hash": "a" * 64, "chain_hash": "b" * 64},
+                {
+                    "version": 2,
+                    "content_hash": None,
+                    "chain_hash": None,
+                    "hash_withheld": True,
+                },
+            ],
+            "supersession": [],
+            "lineage_roots": ["m1"],
+            "decision_provenance": {"self": None, "citing_decisions": []},
+            "status_flags": {"has_version_chain": True, "resolution_errors": []},
+            "chain_verified": chain_verified,
+        }
+
+    def test_withheld_rows_pass_through_unchanged(self):
+        client = _client()
+        payload = self._payload(True)
+        expected = json.loads(json.dumps(payload))
+        with patch.object(client, "_request", return_value=payload):
+            result = client.explain("m1")
+        assert result == expected
+        assert result["versions"][1]["hash_withheld"] is True
+        assert result["versions"][1]["chain_hash"] is None
+        assert result["chain_verified"] is True
+
+    def test_chain_verified_false_passes_through(self):
+        client = _client()
+        payload = self._payload(False)
+        with patch.object(client, "_request", return_value=payload):
+            result = client.explain("m1")
+        assert result["chain_verified"] is False
+        assert result["versions"] == payload["versions"]

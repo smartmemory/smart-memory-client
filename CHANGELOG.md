@@ -1,3 +1,7 @@
+## Unreleased - BUG-DV-UNAVAILABLE-FINGERPRINT-1 r3: case 22 test, explain passes withheld rows through (2026-11-24; rebuilt 2026-12-09 from report-build-r3)
+
+- `tests/test_as_of_and_explain.py`: `TestExplainHashWithheld`: `explain` returns the body unchanged, `hash_withheld` rows and null hashes included, and `chain_verified` as served (true or false). No code change.
+
 ## Unreleased - BUG-DV-UNAVAILABLE-FINGERPRINT-1 r2: `explain` documents the `hash_withheld` marker (2026-11-24)
 
 - `SmartMemoryClient.explain` docstring: a `versions` row with `hash_withheld: True` has `content_hash` and `chain_hash` null by the server's served hash policy (contract: smart-memory-docs `PLAT-AUDITABLE-MEMORY-1/explain-contract.json`, `ExplainVersion.hash_withheld`, `ChainRule.served_hash_policy`). Not a legacy row, not tampering. The client returns the response dict unchanged: it has no typed explain or audit model and no client-side chain verifier, so no code changes.
