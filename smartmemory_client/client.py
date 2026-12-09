@@ -6042,6 +6042,38 @@ class SmartMemoryClient(WorkflowsMixin):
             params=params or None,
         )
 
+    def get_site_rules(
+        self,
+        scope: Dict[str, Any],
+        *,
+        at: Optional[Union[str, datetime]] = None,
+        as_of: Optional[Union[str, datetime]] = None,
+    ) -> Dict[str, Any]:
+        """Every rule in force at one site on one date, in one call (SITE-RULES-ON-DATE-1).
+
+        Args:
+            scope: The site to answer for, for example ``{"site": "07"}``.
+            at: The date the answer is for (default now). A bare ``YYYY-MM-DD`` is that day's UTC midnight.
+                Datetimes use UTC.
+            as_of: Answer as the workspace knew it at this instant (default: as known now). Datetimes use UTC.
+
+        Returns:
+            Dict with ``scope``, ``at``, ``as_of``, ``count`` (rules in force the caller can read), ``in_force``
+            (one row per rule: ``decision_id``, ``content``, ``decision_type``, ``domain``, ``from`` (since when at
+            this site), ``replaced`` (the rule it replaced there) and ``next`` (the change already scheduled there), each
+            ``{decision_id, visible, content, from}`` or ``None``, ``recorded_at``, ``recorded_by``, ``decided_by``),
+            ``starts_later`` (rules that start at this site after the date), ``undated`` (1.x rules with no date,
+            never placed on a guessed date) and ``unplaced`` (readable rules whose history cannot be placed).
+            A rule the caller cannot read is never listed or counted.
+
+        Raises:
+            SmartMemoryValidationError: 400 ``invalid_scope`` or ``invalid_at_or_scope``.
+            SmartMemoryServerError: 503 ``decision_scan_cap`` or ``scoped_history_unavailable``.
+        """
+        params: Dict[str, Any] = _scoped_options(at=at, as_of=as_of)
+        params["scope"] = json.dumps(scope, separators=(",", ":"))
+        return self._decision_view_get("/memory/decisions/site-rules", params=params)
+
     def list_decision_auto_changes(
         self,
         *,
