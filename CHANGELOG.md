@@ -2,6 +2,12 @@
 
 - Version copied from the smartmemory-core 2.0.27 release (single-source lockstep).
 
+## Unreleased - `supersede_decision` takes tags and domain; `get_decision_depends_on` (BUG-DEC-SUPERSEDE-API-1)
+
+- feat: `supersede_decision(..., domain=None, tags=None)` sends them for the replacement (BUG-DECISIONS-SUPERSEDE-TAGS-AND-SHAPE-1). The returned dict now also carries `decision_id` (equal to `new_decision_id`), the replacement's fields and `new_decision`; existing keys are unchanged.
+- feat: `get_decision_depends_on(decision_id)` reads `GET /memory/decisions/{id}/depends-on`: `depends_on`, `depended_on_by` and the `*_links` lists (DECISIONS-LINKS-REST-READ-1).
+- test: `tests/test_decisions_supersede_links.py`.
+
 ## Unreleased - `delete` docstring names the erasure fields it does not return (BUG-ERASE-DURABLE-CLEANUP-1, 2026-12-10)
 
 - docs: `SmartMemoryClient.delete` still returns `None`; its docstring says the service answer now carries `erasure_incomplete`, `erasure_pending` and `cleanup_queued`, read over HTTP. Returning them is an open question for the unit lead (it changes the return type).
