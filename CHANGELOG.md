@@ -1,3 +1,7 @@
+## 2.0.27
+
+- Version copied from the smartmemory-core 2.0.27 release (single-source lockstep).
+
 ## Unreleased - `delete` docstring names the erasure fields it does not return (BUG-ERASE-DURABLE-CLEANUP-1, 2026-12-10)
 
 - docs: `SmartMemoryClient.delete` still returns `None`; its docstring says the service answer now carries `erasure_incomplete`, `erasure_pending` and `cleanup_queued`, read over HTTP. Returning them is an open question for the unit lead (it changes the return type).
