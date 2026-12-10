@@ -35,7 +35,9 @@ def test_supersede_sends_tags_and_domain_and_returns_the_shape(mock_req, client)
     }
     mock_req.return_value = _response(shape)
 
-    result = client.supersede_decision("dec_1", "Use Postgres", "scale", domain="infra", tags=["db"])
+    result = client.supersede_decision(
+        "dec_1", "Use Postgres", "scale", domain="infra", tags=["db"]
+    )
 
     sent = mock_req.call_args[1]["json"]
     assert sent["domain"] == "infra" and sent["tags"] == ["db"]
