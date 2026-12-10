@@ -5790,6 +5790,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         scope_go_lives: Optional[List[Dict[str, Any]]] = None,
         decided_by: Optional[str] = None,
         recommended_by: Optional[str] = None,
+        domain: Optional[str] = None,
+        tags: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Replace a decision with a new one.
 
@@ -5810,9 +5812,15 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             decided_by: Who decided the replacement, as you state it (plain text, at most 256 characters).
             recommended_by: Who recommended the replacement, as you state it (plain text, at most 256 characters).
                 Both are caller-supplied, not verified and never used for authorization (CLAIMS-BUILD-20).
+            domain: Domain tag of the replacement, as on :meth:`create_decision`.
+            tags: Tags of the replacement, as on :meth:`create_decision`.
 
         Returns:
-            Dict with old_decision_id, new_decision_id, status. ``status`` is
+            Dict with old_decision_id, new_decision_id, ``decision_id`` (the same
+            id under the name :meth:`create_decision` answers), the replacement's
+            fields (content, decision_type, confidence, domain, tags, ...) and
+            ``new_decision`` (the same record with its own ``status``, ``"active"``),
+            plus status. ``status`` is
             ``"superseded"``, or ``"held_for_review"`` when the workspace's
             supersession policy is ``propose``: then nothing was replaced, the
             old decision stays active, ``new_decision_id`` is None and
@@ -5831,6 +5839,10 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             body["rationale"] = rationale
         if constraints is not None:
             body["constraints"] = constraints
+        if domain is not None:
+            body["domain"] = domain
+        if tags is not None:
+            body["tags"] = tags
         body.update(_stated_by(decided_by, recommended_by))
         body.update(
             _scoped_options(valid_from=valid_from, scope_go_lives=scope_go_lives)
@@ -5919,6 +5931,17 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             f"/memory/decisions/{source}/depends-on",
             json_body={"target_id": target_id},
         )
+
+    def get_decision_depends_on(self, decision_id: str) -> Dict[str, Any]:
+        """Read a decision's links in both directions.
+
+        Returns ``{"decision_id", "depends_on": [ids], "depended_on_by": [ids],
+        "depends_on_links": [{id, suggested}], "depended_on_by_links": [{id, suggested}]}``.
+        Replaced and retracted decisions are included; an unreadable one is left out.
+        A missing or hidden id raises the service's 404.
+        """
+        source = path_id(decision_id, under="/memory/decisions/")
+        return self._request("GET", f"/memory/decisions/{source}/depends-on")
 
     def mark_decision_ripple_reviewed(
         self, decision_id: str, note: str
