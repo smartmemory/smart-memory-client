@@ -1,3 +1,7 @@
+## Unreleased - `delete` docstring names the erasure fields it does not return (BUG-ERASE-DURABLE-CLEANUP-1, 2026-12-10)
+
+- docs: `SmartMemoryClient.delete` still returns `None`; its docstring says the service answer now carries `erasure_incomplete`, `erasure_pending` and `cleanup_queued`, read over HTTP. Returning them is an open question for the unit lead (it changes the return type).
+
 ## Unreleased - List and export audit events (AUDIT-LOG-SDK-1, 2026-12-09)
 
 - feat: `SmartMemoryClient.list_audit_events(workspace_id, *, since, until, kinds, actor, result, cursor, limit)` reads `GET /memory/audit/events` (one page: `events`, `next_cursor`, `retention_days`, `recording_since`; Team and Enterprise, workspace and tenant admins)
