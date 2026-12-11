@@ -3,6 +3,10 @@
 - fix: Client initialization logs only the credential kind (live key, test key, other key or token). API key fragments and token lengths are no longer logged.
 
 - fix: URL diagnostics omit usernames, passwords, query values and fragments without changing request destinations.
+## Unreleased - `verify_audit_chain` (PLAT-AUDIT-VERIFY-MCP-1)
+
+- feat: `verify_audit_chain(item_id=None, item_limit=100, item_offset=0, *, workspace_id=None)` reads `GET /memory/audit/verify` and returns the body verbatim (item or workspace mode). A 402 (not Enterprise) or 503 raises the client's error with its code, never a result; per-item status stays free through `explain()`.
+- test: `tests/integration/test_audit_verify_client.py`.
 
 ## 2.0.27
 
