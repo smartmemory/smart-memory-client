@@ -460,7 +460,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         # Use token if provided, otherwise api_key
         if resolved_token:
             self._token = resolved_token
-            logger.info(f"Using JWT token (length: {len(resolved_token)})")
+            logger.info("Using token")
         elif resolved_api_key:
             self._api_key = resolved_api_key
             # SEC-AUTH-REVOCATION-1: a raw JWT in SMARTMEMORY_API_KEY is not scoped
@@ -473,7 +473,14 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
                     DeprecationWarning,
                     stacklevel=2,
                 )
-            logger.info(f"Using API key: {resolved_api_key[:10]}...")
+            logger.info(
+                "Using %s",
+                "live key"
+                if resolved_api_key.startswith("sm_live_")
+                else "test key"
+                if resolved_api_key.startswith("sm_test_")
+                else "other key",
+            )
         else:
             logger.warning("No auth credentials provided. Use login() to authenticate.")
 
