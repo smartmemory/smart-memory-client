@@ -391,7 +391,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             token: JWT token for authentication (or set SMARTMEMORY_TOKEN env var)
             timeout: Request timeout in seconds
             verify_ssl: Whether to verify SSL certificates
-            workspace_id: Workspace ID for multi-tenant isolation (preferred)
+            workspace_id: Explicit workspace pick. Omit to use service-default routing.
             team_id: Deprecated alias for workspace_id. Removed in v0.5.0.
             request_id_provider: Called per request to supply a correlation id
                 sent as ``X-Request-Id``. Return ``None`` to send none. Used by
@@ -492,7 +492,6 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             or team_id
             or os.getenv("SMARTMEMORY_WORKSPACE_ID")
             or os.getenv("SMARTMEMORY_TEAM_ID")
-            or "team_default_demo"
         )
         if team_id is not None and not workspace_id:
             warnings.warn(
@@ -502,10 +501,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             )
 
         # Build default headers (auth header added dynamically)
-        self._base_headers = {
-            "Content-Type": "application/json",
-            "X-Workspace-Id": self.workspace_id,
-        }
+        self._base_headers = {"Content-Type": "application/json"}
+        self.workspace_id = self.workspace_id  # Synchronize only an explicit pick.
 
         if self.is_authenticated:
             logger.info(
@@ -599,24 +596,26 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         return bool(self._token or self._api_key)
 
     @property
-    def workspace_id(self) -> str:
-        """Return the workspace used for ``X-Workspace-Id`` requests."""
+    def workspace_id(self) -> Optional[str]:
+        """Return the explicit workspace pick, or None for service-default routing."""
         return self._workspace_id
 
     @workspace_id.setter
-    def workspace_id(self, workspace_id: str) -> None:
+    def workspace_id(self, workspace_id: Optional[str]) -> None:
         """Set the active workspace and keep the request header synchronized."""
         self._workspace_id = workspace_id
         if hasattr(self, "_base_headers"):
-            self._base_headers["X-Workspace-Id"] = workspace_id
+            self._base_headers.pop("X-Workspace-Id", None)
+            if workspace_id:
+                self._base_headers["X-Workspace-Id"] = workspace_id
 
     @property
-    def team_id(self) -> str:
+    def team_id(self) -> Optional[str]:
         """Deprecated alias for :attr:`workspace_id`."""
         return self.workspace_id
 
     @team_id.setter
-    def team_id(self, team_id: str) -> None:
+    def team_id(self, team_id: Optional[str]) -> None:
         """Set :attr:`workspace_id` through the deprecated alias."""
         self.workspace_id = team_id
 
@@ -1337,7 +1336,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
 
         # SELF-IMPROVE-6: use _request_raw to capture X-Search-Session-Id header
         url = f"{self.base_url}/memory/search"
-        req_headers = {"X-Workspace-Id": self.workspace_id}
+        req_headers = {"X-Workspace-Id": self.workspace_id} if self.workspace_id else {}
         if self.api_key:
             req_headers["Authorization"] = f"Bearer {self.api_key}"
 
@@ -7249,7 +7248,9 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         body: Dict[str, Any] = {"question": question, "limit": limit}
         if reasoning is not True:
             body["reasoning"] = reasoning
-        headers = {"X-Workspace-Id": self.workspace_id, "Accept": "text/event-stream"}
+        headers = {"Accept": "text/event-stream"}
+        if self.workspace_id:
+            headers["X-Workspace-Id"] = self.workspace_id
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         try:
@@ -7300,7 +7301,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
     ) -> Any:
         """Internal helper for making HTTP requests."""
         url = f"{self.base_url}{endpoint}"
-        req_headers = {"X-Workspace-Id": self.workspace_id}
+        req_headers = {"X-Workspace-Id": self.workspace_id} if self.workspace_id else {}
         if headers:
             req_headers.update(headers)
 

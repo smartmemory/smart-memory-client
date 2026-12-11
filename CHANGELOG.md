@@ -1,3 +1,7 @@
+## Unreleased - Caller-default workspace routing (BUG-CLIENT-PY-DEFAULT-DEMO-WORKSPACE-1)
+
+- fix: Without a workspace argument or workspace/team environment setting, scoped requests omit `X-Workspace-Id` so the service resolves the caller default. Removed the hard-coded demo workspace. Explicit workspace choices keep their existing precedence.
+
 ## Unreleased - Credential-safe client logs (BUG-CLIENT-PY-KEY-PREFIX-IN-LOG-1)
 
 - fix: Client initialization logs only the credential kind (live key, test key, other key or token). API key fragments and token lengths are no longer logged.
