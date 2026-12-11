@@ -54,6 +54,19 @@ def test_workspace_mode_names_the_workspace_on_that_call_and_pages():
     assert body["state"] == "stale"  # rendered as given, never recomputed
 
 
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_a_blank_workspace_is_refused_before_any_request(blank):
+    seen = []
+
+    def handler(req):
+        seen.append(req)
+        return httpx.Response(200, json={"mode": "workspace", "state": "verified"})
+
+    with pytest.raises(ValueError):
+        _client(handler).verify_audit_chain(workspace_id=blank)
+    assert seen == []
+
+
 @pytest.mark.parametrize("status,code", [(402, "enterprise_required"), (503, "chain_verification_unavailable")])
 def test_a_refusal_raises_and_never_becomes_a_result(status, code):
     def handler(req):
@@ -75,7 +88,7 @@ def test_real_use_v3_v5_workspace_and_item_against_the_service(service_url, test
         try:
             via_sdk = c.verify_audit_chain()
             raw = c._request("GET", "/memory/audit/verify", params={"item_limit": 100, "item_offset": 0})
-            assert via_sdk["mode"] == "workspace" and via_sdk["state"] == raw["state"]
+            assert via_sdk == raw  # the whole body: trust, counts and window included
             one = c.verify_audit_chain(item)
             explained = c.explain(item)
             assert one["chain_verified"] == explained["chain_verified"]

@@ -157,7 +157,11 @@ class AuditLogMixin:
         params = _drop_none(
             {"item_id": item_id, "item_limit": item_limit, "item_offset": item_offset}
         )
-        headers = _workspace_headers(workspace_id) if workspace_id else None
+        if workspace_id is not None and not str(workspace_id).strip():
+            raise ValueError(
+                "workspace_id is blank: leave it out to use the client's own workspace, or name one"
+            )
+        headers = _workspace_headers(workspace_id) if workspace_id is not None else None
         return self._request("GET", VERIFY_PATH, params=params, headers=headers)
 
     # 4. Internal helpers -----------------------------------------------------------------------------------------------
