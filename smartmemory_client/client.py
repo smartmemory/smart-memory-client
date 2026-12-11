@@ -52,6 +52,7 @@ from smartmemory_client.models.session import (
 )
 
 from smartmemory_client import _save_transport as _transport
+from smartmemory_client._logging import url_for_log
 from smartmemory_client._sse import iter_events
 from smartmemory_client.path_guard import path_id
 from smartmemory_client.workflows import WorkflowsMixin
@@ -508,7 +509,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
 
         if self.is_authenticated:
             logger.info(
-                f"SmartMemoryClient initialized with authentication. Base URL: {self.base_url}, Workspace ID: {self.workspace_id}"
+                f"SmartMemoryClient initialized with authentication. Base URL: {url_for_log(self.base_url)}, Workspace ID: {self.workspace_id}"
             )
         else:
             logger.warning(
