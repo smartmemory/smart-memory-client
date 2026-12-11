@@ -1,3 +1,9 @@
+## Unreleased - Credential-safe client logs (BUG-CLIENT-PY-KEY-PREFIX-IN-LOG-1)
+
+- fix: Client initialization logs only the credential kind (live key, test key, other key or token). API key fragments and token lengths are no longer logged.
+
+- fix: URL diagnostics omit usernames, passwords, query values and fragments without changing request destinations.
+
 ## 2.0.27
 
 - Version copied from the smartmemory-core 2.0.27 release (single-source lockstep).

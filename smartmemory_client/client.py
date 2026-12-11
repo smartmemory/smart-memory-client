@@ -52,6 +52,7 @@ from smartmemory_client.models.session import (
 )
 
 from smartmemory_client import _save_transport as _transport
+from smartmemory_client._logging import url_for_log
 from smartmemory_client._sse import iter_events
 from smartmemory_client.path_guard import path_id
 from smartmemory_client.workflows import WorkflowsMixin
@@ -460,7 +461,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         # Use token if provided, otherwise api_key
         if resolved_token:
             self._token = resolved_token
-            logger.info(f"Using JWT token (length: {len(resolved_token)})")
+            logger.info("Using token")
         elif resolved_api_key:
             self._api_key = resolved_api_key
             # SEC-AUTH-REVOCATION-1: a raw JWT in SMARTMEMORY_API_KEY is not scoped
@@ -473,7 +474,14 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
                     DeprecationWarning,
                     stacklevel=2,
                 )
-            logger.info(f"Using API key: {resolved_api_key[:10]}...")
+            logger.info(
+                "Using %s",
+                "live key"
+                if resolved_api_key.startswith("sm_live_")
+                else "test key"
+                if resolved_api_key.startswith("sm_test_")
+                else "other key",
+            )
         else:
             logger.warning("No auth credentials provided. Use login() to authenticate.")
 
@@ -501,7 +509,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
 
         if self.is_authenticated:
             logger.info(
-                f"SmartMemoryClient initialized with authentication. Base URL: {self.base_url}, Workspace ID: {self.workspace_id}"
+                f"SmartMemoryClient initialized with authentication. Base URL: {url_for_log(self.base_url)}, Workspace ID: {self.workspace_id}"
             )
         else:
             logger.warning(
