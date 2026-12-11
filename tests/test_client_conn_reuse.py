@@ -104,6 +104,7 @@ CALL_SITE_CLASSES = [
 @pytest.mark.parametrize(
     "name,call", CALL_SITE_CLASSES, ids=[n for n, _ in CALL_SITE_CLASSES]
 )
+@pytest.mark.integration
 def test_each_request_path_reuses_one_connection(server, name, call):
     c = _client(server)
     try:
@@ -116,6 +117,7 @@ def test_each_request_path_reuses_one_connection(server, name, call):
     )
 
 
+@pytest.mark.integration
 def test_mixed_request_paths_share_one_connection(server):
     c = _client(server)
     try:

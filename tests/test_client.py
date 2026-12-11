@@ -181,6 +181,7 @@ def _url(srv):
     return f"http://{host}:{port}"
 
 
+@pytest.mark.integration
 def test_health_check(no_auth_service):
     """A 200 from /health is healthy; a 503 raises instead of reading as healthy."""
     with SmartMemoryClient(_url(no_auth_service)) as client:
@@ -191,6 +192,7 @@ def test_health_check(no_auth_service):
     assert [p for _, p, _ in no_auth_service.seen] == ["/health", "/health"]
 
 
+@pytest.mark.integration
 def test_add_memory_requires_auth(no_auth_service):
     """add() with no credentials reaches the service and its 401 is the typed permission error."""
     with SmartMemoryClient(_url(no_auth_service)) as client:
@@ -203,6 +205,7 @@ def test_add_memory_requires_auth(no_auth_service):
     assert {m for m, _, _ in no_auth_service.seen} == {"POST"}
 
 
+@pytest.mark.integration
 def test_search_requires_auth(no_auth_service):
     """search() with no credentials reaches the service and its 401 is the typed permission error."""
     with SmartMemoryClient(_url(no_auth_service)) as client:

@@ -82,6 +82,7 @@ def client(monkeypatch):
     srv.shutdown()
 
 
+@pytest.mark.integration
 def test_a_contradicting_create_raises_with_the_rules_and_choices(client):
     with pytest.raises(DecisionConflictError) as err:
         client.create_decision("Invoices are sent weekly.")
@@ -92,6 +93,7 @@ def test_a_contradicting_create_raises_with_the_rules_and_choices(client):
     assert "conflict_choices" not in SEEN[0]
 
 
+@pytest.mark.integration
 def test_a_string_choice_is_sent_as_an_object_and_the_second_call_succeeds(client):
     out = client.create_decision(
         "Invoices are sent weekly.", conflict_choices={"dec_monthly": "replace"}
@@ -100,6 +102,7 @@ def test_a_string_choice_is_sent_as_an_object_and_the_second_call_succeeds(clien
     assert SEEN[0]["conflict_choices"] == {"dec_monthly": {"choice": "replace"}}
 
 
+@pytest.mark.integration
 def test_keep_both_scope_is_passed_through(client):
     client.create_decision(
         "Invoices are sent weekly.",
@@ -112,6 +115,7 @@ def test_keep_both_scope_is_passed_through(client):
     }
 
 
+@pytest.mark.integration
 def test_another_409_stays_a_plain_validation_error(client):
     with pytest.raises(SmartMemoryValidationError) as err:
         client.create_decision("other")

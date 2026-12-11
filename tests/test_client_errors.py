@@ -4,6 +4,7 @@ Covers HTTP error codes, connection errors, timeouts, and successful responses.
 All HTTP calls are mocked so no running server is required.
 """
 
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -23,9 +24,12 @@ API_KEY = "test_token_abc123"
 
 
 @pytest.fixture
-def client() -> SmartMemoryClient:
-    """Create a SmartMemoryClient configured for testing."""
-    return SmartMemoryClient(base_url=BASE_URL, api_key=API_KEY)
+def client(monkeypatch) -> Iterator[SmartMemoryClient]:
+    """Create an API-key-only client without inherited workspace settings."""
+    monkeypatch.delenv("SMARTMEMORY_WORKSPACE_ID", raising=False)
+    monkeypatch.delenv("SMARTMEMORY_TEAM_ID", raising=False)
+    with SmartMemoryClient(base_url=BASE_URL, api_key=API_KEY) as client:
+        yield client
 
 
 def _build_response(
@@ -247,16 +251,28 @@ class TestRequestArguments:
         assert headers["Authorization"] == f"Bearer {API_KEY}"
 
     @patch("httpx.Client.request")
-    def test_passes_workspace_id_header(
+    def test_passes_workspace_id_header(self, mock_request: MagicMock):
+        mock_request.return_value = _build_response(200, json_data={})
+
+        with SmartMemoryClient(
+            base_url=BASE_URL, api_key=API_KEY, workspace_id="test_request_workspace"
+        ) as client:
+            client._request("GET", "/memory/items")
+
+        headers = mock_request.call_args.kwargs["headers"]
+        assert headers["X-Workspace-Id"] == "test_request_workspace"
+
+    @patch("httpx.Client.request")
+    def test_omits_workspace_id_header_when_unconfigured(
         self, mock_request: MagicMock, client: SmartMemoryClient
     ):
         mock_request.return_value = _build_response(200, json_data={})
 
         client._request("GET", "/memory/items")
 
-        call_kwargs = mock_request.call_args
-        headers = call_kwargs.kwargs.get("headers") or call_kwargs[1].get("headers", {})
-        assert "X-Workspace-Id" in headers
+        headers = mock_request.call_args.kwargs["headers"]
+        assert "X-Workspace-Id" not in headers
+        assert headers["Authorization"] == f"Bearer {API_KEY}"
 
     @patch("httpx.Client.request")
     def test_passes_json_body(self, mock_request: MagicMock, client: SmartMemoryClient):

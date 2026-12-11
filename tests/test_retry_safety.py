@@ -12,6 +12,7 @@ from smartmemory_client import SmartMemoryClient, SmartMemoryClientError
 
 
 @pytest.mark.parametrize("failure", ["disconnect", 408, 429, 500, 502, 503, 504])
+@pytest.mark.integration
 def test_add_does_not_duplicate_an_unconfirmed_commit(tmp_path, failure):
     db_path = tmp_path / "test_sdk_retry.sqlite"
     with sqlite3.connect(db_path) as db:
