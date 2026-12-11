@@ -24,6 +24,7 @@ import httpx
 from smartmemory_client.errors import SmartMemoryTransportError
 
 LIST_PATH = "/memory/audit/events"
+VERIFY_PATH = "/memory/audit/verify"
 EXPORT_PATH = LIST_PATH + "/export"
 EXPORT_FORMATS = ("csv", "jsonl")
 
@@ -132,6 +133,32 @@ class AuditLogMixin:
         if dest is None:
             return lines
         return _write_lines(lines, Path(dest))
+
+    def verify_audit_chain(
+        self,
+        item_id: Optional[str] = None,
+        item_limit: int = 100,
+        item_offset: int = 0,
+        *,
+        workspace_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Ask the service "was anything rewritten?" (PLAT-AUDIT-VERIFY-MCP-1, Enterprise).
+
+        Calls ``GET /memory/audit/verify`` and returns the body verbatim. With ``item_id`` it is item mode
+        (``mode == "item"``, ``chain_verified`` is true, false or None for an all-legacy chain). Without it, workspace
+        mode: one page of the latest checkpoint manifest (``mode == "workspace"``, one ``state``). A page with
+        ``items_checked < items_total`` is PARTIAL, not a whole-workspace verdict; page with ``item_offset``.
+
+        The state is the service's; it is never recomputed or reordered here. A refusal raises, never returns:
+        402 (not Enterprise; per-item status is free through ``explain()``), 503 (``chain_verification_unavailable``,
+        no verdict was computed). ``audit_error_code(exc)`` reads the code. ``workspace_id`` names the workspace of
+        this call; left out, the client's own workspace header is used. Scope is never widened.
+        """
+        params = _drop_none(
+            {"item_id": item_id, "item_limit": item_limit, "item_offset": item_offset}
+        )
+        headers = _workspace_headers(workspace_id) if workspace_id else None
+        return self._request("GET", VERIFY_PATH, params=params, headers=headers)
 
     # 4. Internal helpers -----------------------------------------------------------------------------------------------
     def _open_export(
