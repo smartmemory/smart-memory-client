@@ -1,3 +1,7 @@
+## Unreleased - Audit export connection reuse (BUG-REDBOARD-CLIENT-MCP-1)
+
+- Import the audit stream response and error types directly so the connection guard recognizes that exports use the existing client pool.
+
 ## Unreleased - Credential-safe client logs (BUG-CLIENT-PY-KEY-PREFIX-IN-LOG-1)
 
 - fix: Client initialization logs only the credential kind (live key, test key, other key or token). API key fragments and token lengths are no longer logged.

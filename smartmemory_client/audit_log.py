@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Union
 
-import httpx
+from httpx import Response, TransportError
 
 from smartmemory_client.errors import SmartMemoryTransportError
 
@@ -165,9 +165,7 @@ class AuditLogMixin:
         return self._request("GET", VERIFY_PATH, params=params, headers=headers)
 
     # 4. Internal helpers -----------------------------------------------------------------------------------------------
-    def _open_export(
-        self, params: Dict[str, Any], headers: Dict[str, str]
-    ) -> httpx.Response:
+    def _open_export(self, params: Dict[str, Any], headers: Dict[str, str]) -> Response:
         """Open the streamed export and raise the client's typed error on any refusal."""
         from smartmemory_client.client import _exception_for_status, _retry_after_s
 
@@ -181,7 +179,7 @@ class AuditLogMixin:
                 timeout=self._effective_timeout(),
             )
             response = self._client.send(request, stream=True)
-        except httpx.TransportError as e:
+        except TransportError as e:
             raise SmartMemoryTransportError(f"Request failed: {e}") from e
         if response.status_code >= 400:
             try:
@@ -198,11 +196,11 @@ class AuditLogMixin:
         return response
 
 
-def _drain_lines(response: httpx.Response) -> Iterator[str]:
+def _drain_lines(response: Response) -> Iterator[str]:
     try:
         for line in response.iter_lines():
             yield line
-    except httpx.TransportError as e:
+    except TransportError as e:
         raise SmartMemoryTransportError(f"Request failed: {e}") from e
     finally:
         response.close()
