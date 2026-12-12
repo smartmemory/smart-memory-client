@@ -18,6 +18,12 @@ def mock_request(client: SmartMemoryClient):
         yield request
 
 
+def test_list_workspaces_preserves_incomplete_rows(client, mock_request):
+    partial = {"incomplete": True, "workspaces": [{"workspace_id": "ws_personal_admin"}]}
+    mock_request.return_value = partial
+    assert client.list_workspaces() == partial
+
+
 def test_list_workspaces_uses_management_endpoint(client, mock_request):
     expected = {"workspaces": []}
     mock_request.return_value = expected

@@ -1,3 +1,7 @@
+## Unreleased - Workspace list (ASTRA-FIX-DEMO-14)
+
+Document and test the incomplete flag passed through with workspace rows.
+
 ## Unreleased - Audit export connection reuse (BUG-REDBOARD-CLIENT-MCP-1)
 
 - Import the audit stream response and error types directly so the connection guard recognizes that exports use the existing client pool.

@@ -4212,6 +4212,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         ``include_hidden=True`` adds the hidden Workspaces still inside their restore
         window that the caller may restore (``?include=hidden``). The response carries
         ``capabilities`` (``"lifecycle.v1"`` when the API serves the lifecycle routes).
+        If ``incomplete`` is true, retry before treating a missing row as unavailable.
         """
         if include_hidden:
             return self._request(
