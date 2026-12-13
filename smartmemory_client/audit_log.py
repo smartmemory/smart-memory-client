@@ -129,10 +129,13 @@ class AuditLogMixin:
             }
         )
         response = self._open_export(params, _workspace_headers(workspace_id))
-        lines = _drain_lines(response)
+        lines = _LineStream(response)
         if dest is None:
             return lines
-        return _write_lines(lines, Path(dest))
+        try:
+            return _write_lines(lines, Path(dest))
+        finally:
+            lines.close()
 
     def verify_audit_chain(
         self,
@@ -196,14 +199,47 @@ class AuditLogMixin:
         return response
 
 
+class _LineStream:
+    """Lines of an opened export response. The response is closed when the lines run out, on an error, on
+    ``close()``, or when the stream is dropped, so an unstarted or abandoned stream never leaks its connection."""
+
+    def __init__(self, response: Response) -> None:
+        self._response = response
+        self._lines: Optional[Iterator[str]] = None
+
+    def __iter__(self) -> "_LineStream":
+        return self
+
+    def __next__(self) -> str:
+        if self._response.is_closed:
+            raise StopIteration
+        try:
+            if self._lines is None:
+                self._lines = self._response.iter_lines()
+            return next(self._lines)
+        except StopIteration:
+            self.close()
+            raise
+        except TransportError as e:
+            self.close()
+            raise SmartMemoryTransportError(f"Request failed: {e}") from e
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        self._response.close()
+
+    def __del__(self) -> None:
+        try:
+            self._response.close()
+        except Exception:  # interpreter teardown: nothing left to release
+            pass
+
+
 def _drain_lines(response: Response) -> Iterator[str]:
-    try:
-        for line in response.iter_lines():
-            yield line
-    except TransportError as e:
-        raise SmartMemoryTransportError(f"Request failed: {e}") from e
-    finally:
-        response.close()
+    """Kept for callers that hand in an opened response: a stream that owns its close."""
+    return _LineStream(response)
 
 
 def _write_lines(lines: Iterator[str], dest: Path) -> Path:
