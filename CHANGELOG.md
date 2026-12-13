@@ -1,3 +1,7 @@
+## Unreleased - Export response always closed (AUDIT-LOG-FU-CLIENT-1)
+
+- fix: `export_audit_events` closes its opened response when the destination file cannot be created, when the returned lines are closed before the first read, and when they are dropped unread. The lines are now a closable stream (`close()`); a refusal still raises before any line is returned.
+
 ## Unreleased - Audit export connection reuse (BUG-REDBOARD-CLIENT-MCP-1)
 
 - Import the audit stream response and error types directly so the connection guard recognizes that exports use the existing client pool.
