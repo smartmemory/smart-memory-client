@@ -1,3 +1,7 @@
+## 2.0.28
+
+- Version copied from the smartmemory-core 2.0.28 release (single-source lockstep).
+
 ## Unreleased - Audit export connection reuse (BUG-REDBOARD-CLIENT-MCP-1)
 
 - Import the audit stream response and error types directly so the connection guard recognizes that exports use the existing client pool.
