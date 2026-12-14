@@ -19,7 +19,10 @@ def test_default_is_hosted_service():
 
 def test_explicit_base_url_wins(monkeypatch, recwarn):
     monkeypatch.setenv("SMARTMEMORY_CLIENT_HOST", "other")
-    assert SmartMemoryClient(base_url="http://localhost:9001").base_url == "http://localhost:9001"
+    assert (
+        SmartMemoryClient(base_url="http://localhost:9001").base_url
+        == "http://localhost:9001"
+    )
     assert len(recwarn) == 0
 
 
