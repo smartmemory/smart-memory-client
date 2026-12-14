@@ -33,6 +33,8 @@ pip install -e ".[dev]"
 
 ## Quick Start
 
+By default the client talks to the hosted service (`https://api.smartmemory.ai`). If you self-host, pass `base_url="http://your-host:9001"` or set `SMARTMEMORY_CLIENT_HOST` (and optionally `SMARTMEMORY_SERVER_PORT`) and leave `base_url` out.
+
 ```python
 from smartmemory_client import SmartMemoryClient
 

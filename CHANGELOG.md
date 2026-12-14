@@ -1,3 +1,8 @@
+## Unreleased - Default address is the hosted service (CLIENT-PY-DEFAULT-HOSTED-URL-1)
+
+- change: `SmartMemoryClient()` with no `base_url` and none of `SMARTMEMORY_CLIENT_HOST`, `SMARTMEMORY_SERVER_HOST`, `SMARTMEMORY_SERVER_PORT` set now talks to `https://api.smartmemory.ai` (was `http://localhost:9001`). Self-hosting: pass `base_url=` or set those env names (any one of them set keeps the old `http://<host>:<port>` fallback, host `localhost`, port `9001`). An explicit `base_url` always wins.
+- test: `tests/test_client_default_base_url.py`.
+
 ## 2.0.28
 
 - Version copied from the smartmemory-core 2.0.28 release (single-source lockstep).
