@@ -1,3 +1,8 @@
+## Unreleased - Default address is the hosted service (CLIENT-PY-DEFAULT-HOSTED-URL-1)
+
+- change: `SmartMemoryClient()` with no `base_url` and none of `SMARTMEMORY_CLIENT_HOST`, `SMARTMEMORY_SERVER_HOST`, `SMARTMEMORY_SERVER_PORT` set now talks to `https://api.smartmemory.ai` (was `http://localhost:9001`). Self-hosting: pass `base_url=` or set those env names (any one of them set keeps the old `http://<host>:<port>` fallback, host `localhost`, port `9001`). An explicit `base_url` always wins.
+- test: `tests/test_client_default_base_url.py`.
+
 ## Unreleased - Export response always closed (AUDIT-LOG-FU-CLIENT-1)
 
 - fix: `export_audit_events` closes its opened response when the destination file cannot be created, when the returned lines are closed before the first read, and when they are dropped unread. The lines are now a closable stream (`close()`); a refusal still raises before any line is returned.

@@ -312,6 +312,31 @@ class RemoteCallTiming:
     request_id: str
 
 
+HOSTED_BASE_URL = "https://api.smartmemory.ai"
+
+
+def _default_base_url() -> str:
+    """Default service address when no `base_url` is given.
+
+    No host or port env name set -> the hosted service. Any of
+    SMARTMEMORY_CLIENT_HOST, SMARTMEMORY_SERVER_HOST or SMARTMEMORY_SERVER_PORT
+    set -> a self-hosted address `http://<host>:<port>` (host defaults to
+    localhost, port to 9001).
+    """
+    host = os.getenv("SMARTMEMORY_CLIENT_HOST") or os.getenv("SMARTMEMORY_SERVER_HOST")
+    raw_port = os.getenv("SMARTMEMORY_SERVER_PORT")
+    if not host and raw_port is None:
+        return HOSTED_BASE_URL
+    host = host or "localhost"
+    if host in ("0.0.0.0", "::"):
+        host = "localhost"
+    try:
+        port = int(raw_port if raw_port is not None else "9001")
+    except Exception:
+        port = 9001
+    return f"http://{host}:{port}"
+
+
 def _check_wait(wait: str) -> None:
     """``wait`` is ``"stored"`` or ``"extracted"`` (docs FULL-ALIGN-1 G11); anything else is refused before a request."""
     if wait not in ("stored", "extracted"):
@@ -386,7 +411,9 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         Initialize SmartMemory client wrapper.
 
         Args:
-            base_url: Base URL of the SmartMemory service
+            base_url: Base URL of the SmartMemory service. Defaults to the hosted
+                service (`https://api.smartmemory.ai`). Self-hosters pass `base_url` or set
+                `SMARTMEMORY_CLIENT_HOST` / `SMARTMEMORY_SERVER_HOST` and `SMARTMEMORY_SERVER_PORT`.
             api_key: API key (sk_...) for automation (or set SMARTMEMORY_API_KEY env var)
             token: JWT token for authentication (or set SMARTMEMORY_TOKEN env var)
             timeout: Request timeout in seconds
@@ -409,16 +436,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """
         # Determine base URL from parameter or environment
         if base_url is None:
-            host = os.getenv("SMARTMEMORY_CLIENT_HOST") or os.getenv(
-                "SMARTMEMORY_SERVER_HOST", "localhost"
-            )
-            if host in ("0.0.0.0", "::"):
-                host = "localhost"
-            try:
-                port = int(os.getenv("SMARTMEMORY_SERVER_PORT", "9001"))
-            except Exception:
-                port = 9001
-            base_url = f"http://{host}:{port}"
+            base_url = _default_base_url()
 
         self.base_url = base_url
         self.timeout = timeout
