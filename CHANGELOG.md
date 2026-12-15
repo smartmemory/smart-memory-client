@@ -1,3 +1,7 @@
+## Unreleased - A replace can name a decision already saved (CORE-DECISION-CURRENT-BY-TIME-1)
+
+- feat: `supersede_decision(decision_id, None, reason, replacement_id=...)` links a decision already saved as the replacement, never rewritten; only `reason` is sent with it and any replacement field is a `TypeError` before a request. `new_content` may be None only with `replacement_id`. The service answers 409 with code `same_record`, `replacement_not_current` or `replacement_older`, 404 for an id this workspace cannot read, and `held_for_review` in a propose workspace (the saved decision stays current meanwhile).
+
 ## Unreleased - Default address is the hosted service (CLIENT-PY-DEFAULT-HOSTED-URL-1)
 
 - change: `SmartMemoryClient()` with no `base_url` and none of `SMARTMEMORY_CLIENT_HOST`, `SMARTMEMORY_SERVER_HOST`, `SMARTMEMORY_SERVER_PORT` set now talks to `https://api.smartmemory.ai` (was `http://localhost:9001`). Self-hosting: pass `base_url=` or set those env names (any one of them set keeps the old `http://<host>:<port>` fallback, host `localhost`, port `9001`). An explicit `base_url` always wins.
