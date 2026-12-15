@@ -3370,9 +3370,16 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
 
         Raises:
             SmartMemoryValidationError: a refusal (400, e.g. ``invalid_pack``, ``seed_not_installable``),
-                a conflict (409, e.g. ``version_conflict``, ``name_collision``) or a bad body (422);
+                a conflict (409: ``version_conflict``, ``other_version_active``, ``ambiguous_existing``,
+                ``name_collision``, ``concurrent_install``; a loser of a same-pack race gets the winner's
+                answer or ``concurrent_install``) or a bad body (422);
                 ``.detail`` carries the service's ``{"detail": {"code", "reasons"}}`` body.
-            SmartMemoryPermissionError: caller is not a workspace admin (403 ``not_admin``).
+            SmartMemoryPermissionError: caller is not a workspace admin, for install and preview
+                alike (an edit grant is never enough). Two 403 answers, nothing written either way:
+                a view-only caller is refused early by the workspace permission check (``.detail`` is
+                the plain string ``Access denied: insufficient workspace permissions``, header
+                ``X-SM-Scope-Error: insufficient_team_permissions``); an editor who is not an admin
+                reaches the installer (``{"code": "not_admin", "reasons": [...]}``).
             SmartMemoryNotFoundError: the install route is switched off on this service (404).
         """
         body: Dict[str, Any] = {"pack": pack, "dry_run": dry_run}
@@ -3387,6 +3394,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
 
         Returns:
             Dict ``{"items": [{pack_id, pack_version, fingerprint, installed_by, installed_at, kit}]}``.
+            ``installed_by`` and ``installed_at`` may be ``None`` on records written before the
+            installer kept them; ``fingerprint`` and ``kit`` may be ``None`` too.
 
         Raises:
             SmartMemoryNotFoundError: the route is switched off on this service (404).

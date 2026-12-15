@@ -1,6 +1,7 @@
 ## Unreleased - Install one domain pack into a workspace (ONTO-PACKS-INSTALL-1)
 
 - feat: `install_pack(pack, dry_run=False, expected_pack_id=None, expected_pack_version=None)` posts to `/memory/ontology/packs/install` and `list_installed_packs()` reads `/memory/ontology/packs` (contract `smart-memory-docs/docs/features/ONTO-PACKS-INSTALL-1/install-contract.json`). Both routes exist only while the service's `packs_install` switch is on (default off, 404 otherwise). Only a workspace admin may install or preview; refusals come back as typed errors whose `.detail` carries `{"detail": {"code", "reasons"}}` (400 and 409 as `SmartMemoryValidationError`, 403 as `SmartMemoryPermissionError`). The expected id and version go together; the service refuses a half pair.
+- fix (r1): docstrings name the two 403 answers (view only: plain `.detail` string from the workspace permission check; edit without admin: `not_admin`), every 409 code including `concurrent_install`, and that `installed_by`, `installed_at`, `fingerprint` and `kit` may be `None` on older records.
 - test: `tests/test_pack_install.py`.
 
 ## Unreleased - A replace can name a decision already saved (CORE-DECISION-CURRENT-BY-TIME-1)

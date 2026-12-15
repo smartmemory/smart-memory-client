@@ -13,6 +13,7 @@ from smartmemory_client.client import (
     SmartMemoryClient,
     SmartMemoryNotFoundError,
     SmartMemoryPermissionError,
+    SmartMemoryServerError,
     SmartMemoryValidationError,
 )
 
@@ -142,3 +143,39 @@ def test_list_installed_packs(mock_request, client):
     mock_request.return_value = _response(200, listing)
     assert client.list_installed_packs() == listing
     assert mock_request.call_args.args == ("GET", f"{BASE_URL}/memory/ontology/packs")
+
+
+@patch("httpx.Client.request")
+def test_view_only_caller_gets_the_early_plain_403(mock_request, client):
+    """A view-only caller is refused by the workspace permission check before the installer (fix r1, L3)."""
+    early = {"detail": "Access denied: insufficient workspace permissions"}
+    mock_request.return_value = _response(403, early)
+    with pytest.raises(SmartMemoryPermissionError) as err:
+        client.install_pack(PACK, dry_run=True)
+    assert err.value.status_code == 403
+    assert json.loads(err.value.detail)["detail"] == early["detail"]
+
+
+@patch("httpx.Client.request")
+def test_legacy_listing_with_null_installed_by_and_at(mock_request, client):
+    listing = {
+        "items": [
+            {
+                "pack_id": "old",
+                "pack_version": "0.1.0",
+                "fingerprint": None,
+                "installed_by": None,
+                "installed_at": None,
+                "kit": None,
+            }
+        ]
+    }
+    mock_request.return_value = _response(200, listing)
+    assert client.list_installed_packs() == listing
+
+
+@patch("httpx.Client.request")
+def test_install_server_error(mock_request, client):
+    mock_request.return_value = _response(500, {"detail": "boom"})
+    with pytest.raises(SmartMemoryServerError):
+        client.install_pack(PACK)
