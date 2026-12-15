@@ -3341,6 +3341,58 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             "POST", f"/memory/ontology/hitl/{item_id}/resolve", json_body=body
         )
 
+    # --- ONTO-PACKS-INSTALL-1 domain pack install (route present only with the packs_install switch on) ---
+
+    def install_pack(
+        self,
+        pack: Dict[str, Any],
+        dry_run: bool = False,
+        expected_pack_id: Optional[str] = None,
+        expected_pack_version: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Install one domain pack into the current workspace (ONTO-PACKS-INSTALL-1).
+
+        Contract: ``smart-memory-docs/docs/features/ONTO-PACKS-INSTALL-1/install-contract.json``.
+        Only an admin of the workspace may install or preview. ``dry_run=True`` checks and
+        previews and writes nothing. ``expected_pack_id`` and ``expected_pack_version`` go
+        together: the service refuses one without the other (400 ``partial_expected``).
+
+        Args:
+            pack: The pack file content as a JSON object.
+            dry_run: Preview only, nothing written.
+            expected_pack_id: Optional pack id the file must carry.
+            expected_pack_version: Optional pack version the file must carry.
+
+        Returns:
+            Dict with ``status`` (``installed`` | ``already_installed`` | ``dry_run``),
+            ``pack_id``, ``pack_version``, ``fingerprint``, ``types``, ``relations``, ``kit``
+            and ``message``.
+
+        Raises:
+            SmartMemoryValidationError: a refusal (400, e.g. ``invalid_pack``, ``seed_not_installable``),
+                a conflict (409, e.g. ``version_conflict``, ``name_collision``) or a bad body (422);
+                ``.detail`` carries the service's ``{"detail": {"code", "reasons"}}`` body.
+            SmartMemoryPermissionError: caller is not a workspace admin (403 ``not_admin``).
+            SmartMemoryNotFoundError: the install route is switched off on this service (404).
+        """
+        body: Dict[str, Any] = {"pack": pack, "dry_run": dry_run}
+        if expected_pack_id is not None:
+            body["expected_pack_id"] = expected_pack_id
+        if expected_pack_version is not None:
+            body["expected_pack_version"] = expected_pack_version
+        return self._request("POST", "/memory/ontology/packs/install", json_body=body)
+
+    def list_installed_packs(self) -> Dict[str, Any]:
+        """List the domain packs installed in the current workspace (ONTO-PACKS-INSTALL-1).
+
+        Returns:
+            Dict ``{"items": [{pack_id, pack_version, fingerprint, installed_by, installed_at, kit}]}``.
+
+        Raises:
+            SmartMemoryNotFoundError: the route is switched off on this service (404).
+        """
+        return self._request("GET", "/memory/ontology/packs")
+
     # --- ONTO-CRUD-1 read / audit / migration surface ---
 
     def list_ontology_types(
