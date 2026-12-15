@@ -3375,11 +3375,15 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
                 answer or ``concurrent_install``) or a bad body (422);
                 ``.detail`` carries the service's ``{"detail": {"code", "reasons"}}`` body.
             SmartMemoryPermissionError: caller is not a workspace admin, for install and preview
-                alike (an edit grant is never enough). Two 403 answers, nothing written either way:
-                a view-only caller is refused early by the workspace permission check (``.detail`` is
-                the plain string ``Access denied: insufficient workspace permissions``, header
-                ``X-SM-Scope-Error: insufficient_team_permissions``); an editor who is not an admin
-                reaches the installer (``{"code": "not_admin", "reasons": [...]}``).
+                alike (an edit grant is never enough). Two 403 answers; neither changes pack state
+                or adds a ``pack_installed`` event: a view-only caller is refused early by the workspace
+                permission check (``.detail`` is the plain string ``Access denied: insufficient workspace
+                permissions``, header ``X-SM-Scope-Error: insufficient_team_permissions``), before the
+                audited write door, so no workspace attempt is recorded; an editor who is not an admin
+                reaches the installer (``{"code": "not_admin", "reasons": [...]}``), and where workspace
+                auditing applies that denied install (not a preview) is recorded as a workspace attempt.
+                A repeated install likewise adds no ``pack_installed`` but is recorded as an attempt; a
+                preview, refused or repeated, writes neither a pack record nor an attempt record.
             SmartMemoryNotFoundError: the install route is switched off on this service (404).
         """
         body: Dict[str, Any] = {"pack": pack, "dry_run": dry_run}
