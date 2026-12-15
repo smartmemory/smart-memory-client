@@ -5877,8 +5877,14 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             if new_decision_type != "inference" or new_confidence != 0.8:
                 extra.append("new_decision_type/new_confidence")
             if extra:
-                raise TypeError(f"replacement_id names a saved decision; drop {', '.join(extra)}")
-            return self._request("POST", path, json_body={"reason": reason, "replacement_id": replacement_id})
+                raise TypeError(
+                    f"replacement_id names a saved decision; drop {', '.join(extra)}"
+                )
+            return self._request(
+                "POST",
+                path,
+                json_body={"reason": reason, "replacement_id": replacement_id},
+            )
         if new_content is None:
             raise TypeError("supersede_decision needs new_content or replacement_id")
         body = {
