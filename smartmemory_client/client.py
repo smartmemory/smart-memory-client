@@ -5804,7 +5804,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
     def supersede_decision(
         self,
         decision_id: str,
-        new_content: str,
+        new_content: Optional[str],
         reason: str,
         new_decision_type: str = "inference",
         new_confidence: float = 0.8,
@@ -5818,8 +5818,9 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         recommended_by: Optional[str] = None,
         domain: Optional[str] = None,
         tags: Optional[List[str]] = None,
+        replacement_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Replace a decision with a new one.
+        """Replace a decision with a new one, or with one already saved (``replacement_id``).
 
         ``scope_go_lives`` carries a schedule of ``{scope, valid_from}`` entries.
         Site-only activation keeps the predecessor available to other sites.
@@ -5840,6 +5841,11 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
                 Both are caller-supplied, not verified and never used for authorization (CLAIMS-BUILD-20).
             domain: Domain tag of the replacement, as on :meth:`create_decision`.
             tags: Tags of the replacement, as on :meth:`create_decision`.
+            replacement_id: A decision already saved (CORE-DECISION-CURRENT-BY-TIME-1), linked as the replacement and
+                never rewritten. Pass ``new_content=None`` and no replacement field with it (else ``TypeError``, before
+                any request). The service answers 409 with code ``same_record``, ``replacement_not_current`` or
+                ``replacement_older``, and 404 for an id this workspace cannot read. In a propose workspace the saved
+                decision stays current while the review waits.
 
         Returns:
             Dict with old_decision_id, new_decision_id, ``decision_id`` (the same
@@ -5853,6 +5859,34 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             ``review_id`` names the review that decides it (accept with
             ``settle_conflict_review(review_id, "keep_b", reason)``).
         """
+        path = f"/memory/decisions/{path_id(decision_id, under='/memory/decisions/')}/supersede"
+        if replacement_id is not None:
+            stated = {
+                "new_content": new_content,
+                "rejected_alternatives": rejected_alternatives,
+                "rationale": rationale,
+                "constraints": constraints,
+                "valid_from": valid_from,
+                "scope_go_lives": scope_go_lives,
+                "decided_by": decided_by,
+                "recommended_by": recommended_by,
+                "domain": domain,
+                "tags": tags,
+            }
+            extra = sorted(k for k, v in stated.items() if v is not None)
+            if new_decision_type != "inference" or new_confidence != 0.8:
+                extra.append("new_decision_type/new_confidence")
+            if extra:
+                raise TypeError(
+                    f"replacement_id names a saved decision; drop {', '.join(extra)}"
+                )
+            return self._request(
+                "POST",
+                path,
+                json_body={"reason": reason, "replacement_id": replacement_id},
+            )
+        if new_content is None:
+            raise TypeError("supersede_decision needs new_content or replacement_id")
         body = {
             "new_content": new_content,
             "reason": reason,

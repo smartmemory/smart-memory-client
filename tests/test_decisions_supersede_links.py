@@ -69,3 +69,43 @@ def test_get_decision_depends_on_reads_both_directions(mock_req, client):
     assert client.get_decision_depends_on("dec_1") == links
     assert mock_req.call_args[0][0] == "GET"
     assert mock_req.call_args[0][1].endswith("/memory/decisions/dec_1/depends-on")
+
+
+# CORE-DECISION-CURRENT-BY-TIME-1: the replacement named by id (already saved).
+@patch("httpx.Client.request")
+def test_supersede_onto_a_saved_decision_sends_only_reason_and_id(mock_req, client):
+    mock_req.return_value = _response(
+        {"old_decision_id": "dec_1", "new_decision_id": "dec_2", "status": "superseded"}
+    )
+
+    client.supersede_decision("dec_1", None, "saved first", replacement_id="dec_2")
+
+    assert str(mock_req.call_args).count("/memory/decisions/dec_1/supersede") == 1
+    assert mock_req.call_args[1]["json"] == {
+        "reason": "saved first",
+        "replacement_id": "dec_2",
+    }
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"new_content": "x"},
+        {"tags": ["a"]},
+        {"valid_from": "2026-12-01"},
+        {"new_confidence": 0.5},
+    ],
+)
+@patch("httpx.Client.request")
+def test_supersede_onto_a_saved_decision_refuses_replacement_fields(
+    mock_req, client, extra
+):
+    args = {"new_content": None, **extra}
+    with pytest.raises(TypeError, match="replacement_id names a saved decision"):
+        client.supersede_decision("dec_1", reason="r", replacement_id="dec_2", **args)
+    mock_req.assert_not_called()
+
+
+def test_supersede_needs_content_or_replacement(client):
+    with pytest.raises(TypeError, match="new_content or replacement_id"):
+        client.supersede_decision("dec_1", None, "r")
