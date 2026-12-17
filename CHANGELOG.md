@@ -2,6 +2,7 @@
 
 - feat: `get_workspace_people(workspace_id)` reads `GET /memory/workspaces/{id}/people` (contract `WorkspacePeople`, smart-memory-docs `docs/features/WEB-MEMBERSHIP-UX-1/workspace-people-contract.json`): the caller's `access_reason`, the teams with access and each person with their reason, names only. Typed errors as every other method (404 for every refusal of the id).
 - test: `tests/test_client_workspace_people.py` (new: body, path, 400/401/403/404/500).
+- docs (WEB-MGMT-ACCESS-REASONS-1 review 1): `get_workspace_people` answers carry `withheld_people_count`; people and teams the caller may not see have no row.
 
 ## Unreleased - Error messages no longer echo the note text (BUG-CLIENT-PY-ERROR-ECHOES-NOTE-TEXT-1)
 

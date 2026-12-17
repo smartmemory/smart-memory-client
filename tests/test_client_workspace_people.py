@@ -32,7 +32,8 @@ PEOPLE_BODY = {
             "access_reason": {"via": "direct", "level": "admin", "team_id": None, "team_name": None, "others": []},
         }
     ],
-    "people_count": 1,
+    "people_count": 3,
+    "withheld_people_count": 2,
 }
 
 ERROR_ROWS = [
