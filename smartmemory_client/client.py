@@ -4448,6 +4448,26 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """
         return self._request("GET", f"/memory/workspaces/{workspace_id}/access")
 
+    def get_workspace_people(self, workspace_id: str) -> Dict[str, Any]:
+        """Read who can open a Workspace and why.
+
+        ``GET /memory/workspaces/{workspace_id}/people`` (WEB-MGMT-ACCESS-REASONS-1,
+        contract ``WorkspacePeople`` in smart-memory-docs
+        ``docs/features/WEB-MEMBERSHIP-UX-1/workspace-people-contract.json``).
+        Returns ``{workspace_id, names_visibility, names_setting, access_reason,
+        teams, people, people_count, withheld_people_count}``. Names only, never
+        emails. ``people`` and ``teams`` hold only what the caller may see:
+        anyone else with access is a number in ``withheld_people_count`` (part
+        of ``people_count``), never a row or an id.
+        ``names_setting == "unreadable"`` means the company setting could not be
+        read and the answer was narrowed to the caller's own teams. Raises
+        ``SmartMemoryNotFoundError`` (404) for an unknown, hidden, another
+        tenant's or a no-access Workspace id (all look the same) and
+        ``SmartMemoryPermissionError`` (401/403) for a missing sign-in or an
+        API key without the read scope.
+        """
+        return self._request("GET", f"/memory/workspaces/{workspace_id}/people")
+
     def set_session_workspace(
         self,
         workspace_id: str,
