@@ -11,7 +11,17 @@ import pytest
 from smartmemory_client import SmartMemoryClient, SmartMemoryClientError
 
 
+@pytest.fixture(autouse=True)
+def _no_proxy_for_local_server(monkeypatch):
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+
+
 @pytest.mark.parametrize("failure", ["disconnect", 408, 429, 500, 502, 503, 504])
+@pytest.mark.integration
 def test_add_does_not_duplicate_an_unconfirmed_commit(tmp_path, failure):
     db_path = tmp_path / "test_sdk_retry.sqlite"
     with sqlite3.connect(db_path) as db:
@@ -33,12 +43,13 @@ def test_add_does_not_duplicate_an_unconfirmed_commit(tmp_path, failure):
                 self.end_headers()
                 self.wfile.write(b"{}")
 
-    server = HTTPServer(("127.0.0.1", 19086), Handler)
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         with SmartMemoryClient(
-            base_url="http://127.0.0.1:19086",
+            base_url=f"http://127.0.0.1:{port}",
             api_key="test_sdk_retry",
             team_id="test_sdk_retry",
         ) as client:

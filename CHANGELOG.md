@@ -31,6 +31,10 @@
 ## Unreleased - Audit export connection reuse (BUG-REDBOARD-CLIENT-MCP-1)
 
 - Import the audit stream response and error types directly so the connection guard recognizes that exports use the existing client pool.
+## Unreleased - Caller-default workspace routing (BUG-CLIENT-PY-DEFAULT-DEMO-WORKSPACE-1)
+
+- test: Request-header coverage selects an explicit workspace and checks its exact header value, plus omission without a workspace setting. Tests that open loopback HTTP servers are marked integration for offline CI runs.
+- fix: Without a workspace argument or workspace/team environment setting, scoped requests omit `X-Workspace-Id` so the service resolves the caller default. Removed the hard-coded demo workspace. Explicit workspace choices keep their existing precedence.
 
 ## Unreleased - Credential-safe client logs (BUG-CLIENT-PY-KEY-PREFIX-IN-LOG-1)
 
