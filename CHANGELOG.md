@@ -1,6 +1,7 @@
 ## Unreleased - Error messages no longer echo the note text (BUG-CLIENT-PY-ERROR-ECHOES-NOTE-TEXT-1)
 
 - fix: the printable message of an HTTP error (`_request`, `search`, `ask_stream` HTTP and stream-error failures, audit export) no longer carries the response body of a 422. Known validation types print fixed guidance (for example "field required"); reflected `input`, `ctx`, `loc` and free-text `msg` are dropped, and an unknown or malformed 422 body prints `validation failed (422)`. `status_code`, the typed class, `retry_after_s` and the raw `.detail` are unchanged. Other statuses keep their body text.
+- fix (r1): the same fixed text now covers 400 and 409 on every path (they print `validation failed (400|409)`), and the printable message is built from the status and fixed text, never from the HTTPX exception, so a query-parameter URL (`list_memories(q=...)`) no longer appears in `str` or `repr`. Raw body stays on `.detail`. `test_400_bad_request_raises_error_with_detail` now asserts the body is not printed.
 - test: `tests/test_http_error_note_privacy.py`.
 
 ## Unreleased - Export response always closed (AUDIT-LOG-FU-CLIENT-1)

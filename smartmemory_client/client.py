@@ -184,13 +184,16 @@ _VALIDATION_GUIDANCE = {
 def _printable_detail(status: int, detail: Any) -> str:
     """The error body as it may appear in an exception message.
 
-    A 422 is rendered from fixed guidance keyed on the validation type (reflected input, nested context and
-    free-text messages are dropped); an unknown or malformed 422 body prints the status only. Other statuses
-    keep their body text. The raw body stays on exception.detail for explicit programmatic use.
+    A validation failure (400, 409, 422) is rendered from fixed guidance only: a 422 keyed on the validation
+    type, any other validation status as fixed wording. Reflected input, nested context and free-text messages
+    are never printed. Other statuses keep their body text. The raw body stays on exception.detail for explicit
+    programmatic use.
     """
     text = (
         detail if isinstance(detail, str) else ("" if detail is None else str(detail))
     )
+    if status in (400, 409):
+        return f"validation failed ({status})"
     if status != 422:
         return text
     try:
@@ -1442,11 +1445,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
                     error_detail = body["detail"]
             exc_cls = _exception_for_status(status, error_detail)
             raise exc_cls(
-                (
-                    f"Request failed: {status} - Detail: {_printable_detail(status, error_detail)}"
-                    if status == 422
-                    else error_detail
-                ),
+                f"Request failed: {status} - Detail: {_printable_detail(status, error_detail)}",
                 status_code=status,
                 detail=error_detail,
             ) from e
@@ -7459,7 +7458,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             status = e.response.status_code
             error_detail = e.response.text
             raise _exception_for_status(status, error_detail)(
-                f"Request failed: {e} - Detail: {_printable_detail(status, error_detail)}",
+                f"Request failed: {status} - Detail: {_printable_detail(status, error_detail)}",
                 status_code=status,
                 detail=error_detail,
                 retry_after_s=_retry_after_s(e.response),
@@ -7515,7 +7514,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             error_detail = e.response.text if hasattr(e, "response") else str(e)
             exc_cls = _exception_for_status(status, error_detail)
             raise exc_cls(
-                f"Request failed: {e} - Detail: {_printable_detail(status, error_detail)}",
+                f"Request failed: {status} - Detail: {_printable_detail(status, error_detail)}",
                 status_code=status,
                 detail=error_detail,
                 retry_after_s=_retry_after_s(getattr(e, "response", None)),
