@@ -1,3 +1,7 @@
+## Unreleased - Export response always closed (AUDIT-LOG-FU-CLIENT-1)
+
+- fix: `export_audit_events` closes its opened response when the destination file cannot be created, when the returned lines are closed before the first read, and when they are dropped unread. The lines are now a closable stream (`close()`); a refusal still raises before any line is returned.
+
 ## Unreleased - Install one domain pack into a workspace (ONTO-PACKS-INSTALL-1)
 
 - feat: `install_pack(pack, dry_run=False, expected_pack_id=None, expected_pack_version=None)` posts to `/memory/ontology/packs/install` and `list_installed_packs()` reads `/memory/ontology/packs` (contract `smart-memory-docs/docs/features/ONTO-PACKS-INSTALL-1/install-contract.json`). Both routes exist only while the service's `packs_install` switch is on (default off, 404 otherwise). Only a workspace admin may install or preview; refusals come back as typed errors whose `.detail` carries `{"detail": {"code", "reasons"}}` (400 and 409 as `SmartMemoryValidationError`, 403 as `SmartMemoryPermissionError`). The expected id and version go together; the service refuses a half pair.
