@@ -67,7 +67,11 @@ class TestHTTPErrorCodes:
         with pytest.raises(SmartMemoryClientError, match="Request failed") as exc_info:
             client._request("POST", "/memory/add", json_body={"content": "x"})
 
-        assert "Invalid memory_type value" in str(exc_info.value)
+        # BUG-CLIENT-PY-ERROR-ECHOES-NOTE-TEXT-1: a 400 body can reflect submitted text, so it is
+        # never printed; the raw body stays on .detail for programmatic use.
+        assert "Invalid memory_type value" not in str(exc_info.value)
+        assert "validation failed (400)" in str(exc_info.value)
+        assert "Invalid memory_type value" in exc_info.value.detail
 
     @patch("httpx.Client.request")
     def test_404_not_found_raises_error(
