@@ -22,14 +22,34 @@ PEOPLE_BODY = {
     "workspace_id": "ws_research",
     "names_visibility": "everyone_with_access",
     "names_setting": "default",
-    "access_reason": {"via": "team", "level": "edit", "team_id": "team_ops", "team_name": "Ops", "others": []},
-    "teams": [{"team_id": "team_ops", "name": "Ops", "permission": "edit", "people_count": 2, "team_exists": True}],
+    "access_reason": {
+        "via": "team",
+        "level": "edit",
+        "team_id": "team_ops",
+        "team_name": "Ops",
+        "others": [],
+    },
+    "teams": [
+        {
+            "team_id": "team_ops",
+            "name": "Ops",
+            "permission": "edit",
+            "people_count": 2,
+            "team_exists": True,
+        }
+    ],
     "people": [
         {
             "user_id": "user_1",
             "display_name": "Kim",
             "status": "active",
-            "access_reason": {"via": "direct", "level": "admin", "team_id": None, "team_name": None, "others": []},
+            "access_reason": {
+                "via": "direct",
+                "level": "admin",
+                "team_id": None,
+                "team_name": None,
+                "others": [],
+            },
         }
     ],
     "people_count": 3,
@@ -59,7 +79,9 @@ def _response(status: int, body=None) -> MagicMock:
         resp.json.return_value = body
     else:
         resp.raise_for_status.side_effect = httpx.HTTPStatusError(
-            message=f"{status} Error", request=MagicMock(spec=httpx.Request), response=resp
+            message=f"{status} Error",
+            request=MagicMock(spec=httpx.Request),
+            response=resp,
         )
     return resp
 
@@ -74,9 +96,13 @@ def test_get_workspace_people_returns_the_service_body(mock_request, client):
     assert str(url).endswith("/memory/workspaces/ws_research/people")
 
 
-@pytest.mark.parametrize(("status", "exception"), ERROR_ROWS, ids=[str(s) for s, _ in ERROR_ROWS])
+@pytest.mark.parametrize(
+    ("status", "exception"), ERROR_ROWS, ids=[str(s) for s, _ in ERROR_ROWS]
+)
 @patch("httpx.Client.request")
-def test_get_workspace_people_raises_typed_errors(mock_request, client, status, exception):
+def test_get_workspace_people_raises_typed_errors(
+    mock_request, client, status, exception
+):
     mock_request.return_value = _response(status)
     with pytest.raises(exception) as exc:
         client.get_workspace_people("ws_research")
