@@ -87,11 +87,23 @@ CALLS = [
         {"stated": PATCH_BODY},
     ),
 ]
+# WEB-MGMT-COMPANY-DEFAULTS-1: kept out of CALLS, whose patch rows are picked by position (CALLS[2::2]).
+CALLS_READ_ONLY = [
+    (
+        "get_handover_count",
+        lambda c, **k: c.get_private_workspace_handover(),
+        "GET",
+        "/memory/tenant/private-workspace-handover",
+        None,
+    ),
+]
 
 
 class TestSettingsRoutes:
     @pytest.mark.parametrize(
-        "name,call,method,path,body", CALLS, ids=[c[0] for c in CALLS]
+        "name,call,method,path,body",
+        CALLS + CALLS_READ_ONLY,
+        ids=[c[0] for c in CALLS + CALLS_READ_ONLY],
     )
     @patch("httpx.Client.request")
     def test_hits_route_and_returns_record(

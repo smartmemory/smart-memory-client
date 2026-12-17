@@ -1,3 +1,9 @@
+## Unreleased - Company defaults for members, inherited, private workspace handover count (WEB-MGMT-COMPANY-DEFAULTS-1)
+
+- feat: `get_private_workspace_handover()` reads `GET /memory/tenant/private-workspace-handover` (signed-in company admin, names only): `{people: [{user_id, display_name, private_workspaces}], total}`, how many private workspaces pass to the company admins if a person is removed. Typed errors as every other method (403, 503 `private_handover_count_unavailable`).
+- docs: `get_workspace_settings` answers carry `inherited` (the value a reset lands on); `get_tenant_settings` answers a member read only (`read_only.editable` false, company-only knobs left out). Contract: smart-memory-docs `docs/features/WS-MGMT-1/workspace-lifecycle-contract.json`.
+- test: `tests/test_workspace_settings_methods.py` (route and method of the new read).
+
 ## Unreleased - Who can open a workspace, and why (WEB-MGMT-ACCESS-REASONS-1)
 
 - feat: `get_workspace_people(workspace_id)` reads `GET /memory/workspaces/{id}/people` (contract `WorkspacePeople`, smart-memory-docs `docs/features/WEB-MEMBERSHIP-UX-1/workspace-people-contract.json`): the caller's `access_reason`, the teams with access and each person with their reason, names only. Typed errors as every other method (404 for every refusal of the id).
