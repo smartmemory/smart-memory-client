@@ -5315,9 +5315,10 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """The workspace's layered settings record (WS-MGMT-16, contract ``modules.settings``).
 
         ``GET /memory/workspaces/{id}/settings`` (default: the client's workspace). Returns
-        ``{scope, scope_id, version, stated, effective, source, read_only}``: per knob, ``stated`` is
-        this workspace's override (``None`` = inherit), ``effective`` the value in force and ``source``
-        ``workspace``, ``tenant`` or ``default``. Errors: 403 (neutral ``forbidden``), 503 store down.
+        ``{scope, scope_id, version, stated, effective, source, inherited, read_only}``: per knob, ``stated`` is
+        this workspace's override (``None`` = inherit), ``effective`` the value in force, ``source``
+        ``workspace``, ``tenant`` or ``default``, and ``inherited`` the value with nothing stated here, which is
+        where a reset lands (WEB-MGMT-COMPANY-DEFAULTS-1). Errors: 403 (neutral ``forbidden``), 503 store down.
         """
         wid = workspace_id or self.workspace_id
         if not wid:
@@ -5350,8 +5351,22 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         )
 
     def get_tenant_settings(self) -> Dict[str, Any]:
-        """The caller tenant's settings defaults (``GET /memory/tenant/settings``, tenant admin)."""
+        """The caller tenant's settings defaults (``GET /memory/tenant/settings``).
+
+        A company admin can change them (``read_only.editable`` True); a member's own signed-in session reads
+        them read only, with the company-only knobs left out (WEB-MGMT-COMPANY-DEFAULTS-1).
+        """
         return self._request("GET", "/memory/tenant/settings")
+
+    def get_private_workspace_handover(self) -> Dict[str, Any]:
+        """Before removing someone: per current member, how many private workspaces would pass to the company
+        admins (``GET /memory/tenant/private-workspace-handover``, signed-in company admin, names only).
+
+        Returns ``{people: [{user_id, display_name, private_workspaces}], total}``. 403 raises
+        ``SmartMemoryPermissionError``, 503 ``private_handover_count_unavailable`` a ``SmartMemoryServerError``
+        (WEB-MGMT-COMPANY-DEFAULTS-1).
+        """
+        return self._request("GET", "/memory/tenant/private-workspace-handover")
 
     def update_tenant_settings(
         self, patch: Dict[str, Dict[str, Any]], if_match: Optional[int] = None
