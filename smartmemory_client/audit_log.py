@@ -170,7 +170,11 @@ class AuditLogMixin:
     # 4. Internal helpers -----------------------------------------------------------------------------------------------
     def _open_export(self, params: Dict[str, Any], headers: Dict[str, str]) -> Response:
         """Open the streamed export and raise the client's typed error on any refusal."""
-        from smartmemory_client.client import _exception_for_status, _retry_after_s
+        from smartmemory_client.client import (
+            _exception_for_status,
+            _printable_detail,
+            _retry_after_s,
+        )
 
         request_headers = {**self.headers, **headers}
         try:
@@ -189,7 +193,7 @@ class AuditLogMixin:
                 response.read()
                 status, detail = response.status_code, response.text
                 raise _exception_for_status(status, detail)(
-                    f"Request failed: {status} - Detail: {detail}",
+                    f"Request failed: {status} - Detail: {_printable_detail(status, detail)}",
                     status_code=status,
                     detail=detail,
                     retry_after_s=_retry_after_s(response),

@@ -1,3 +1,8 @@
+## Unreleased - Error messages no longer echo the note text (BUG-CLIENT-PY-ERROR-ECHOES-NOTE-TEXT-1)
+
+- fix: the printable message of an HTTP error (`_request`, `search`, `ask_stream` HTTP and stream-error failures, audit export) no longer carries the response body of a 422. Known validation types print fixed guidance (for example "field required"); reflected `input`, `ctx`, `loc` and free-text `msg` are dropped, and an unknown or malformed 422 body prints `validation failed (422)`. `status_code`, the typed class, `retry_after_s` and the raw `.detail` are unchanged. Other statuses keep their body text.
+- test: `tests/test_http_error_note_privacy.py`.
+
 ## Unreleased - Export response always closed (AUDIT-LOG-FU-CLIENT-1)
 
 - fix: `export_audit_events` closes its opened response when the destination file cannot be created, when the returned lines are closed before the first read, and when they are dropped unread. The lines are now a closable stream (`close()`); a refusal still raises before any line is returned.
