@@ -144,7 +144,9 @@ def test_400_409_message_has_no_note_text(path, name, status):
 
 @pytest.mark.parametrize("status", [400, 404, 422, 500])
 def test_query_parameter_url_not_in_message(status):
-    client = _client(json.dumps({"detail": [{"type": "less_than_equal"}]}), status=status)
+    client = _client(
+        json.dumps({"detail": [{"type": "less_than_equal"}]}), status=status
+    )
     with pytest.raises(SmartMemoryClientError) as caught:
         client.list_memories(limit=2001, q=SENTINEL)
     _assert_clean(caught.value)
