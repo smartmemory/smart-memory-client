@@ -11,6 +11,15 @@ import pytest
 from smartmemory_client import SmartMemoryClient, SmartMemoryClientError
 
 
+@pytest.fixture(autouse=True)
+def _no_proxy_for_local_server(monkeypatch):
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+
+
 @pytest.mark.parametrize("failure", ["disconnect", 408, 429, 500, 502, 503, 504])
 @pytest.mark.integration
 def test_add_does_not_duplicate_an_unconfirmed_commit(tmp_path, failure):
