@@ -34,12 +34,13 @@ def test_add_does_not_duplicate_an_unconfirmed_commit(tmp_path, failure):
                 self.end_headers()
                 self.wfile.write(b"{}")
 
-    server = HTTPServer(("127.0.0.1", 19086), Handler)
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         with SmartMemoryClient(
-            base_url="http://127.0.0.1:19086",
+            base_url=f"http://127.0.0.1:{port}",
             api_key="test_sdk_retry",
             team_id="test_sdk_retry",
         ) as client:
