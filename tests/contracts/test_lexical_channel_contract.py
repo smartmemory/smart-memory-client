@@ -81,7 +81,18 @@ def test_python_search_obeys_lexical_contract(case):
                 client.search("quartz", **options)
             assert error.value.status_code == status
             assert error.value.detail == body["detail"]
-            assert str(error.value) == body["detail"]
+            if status == 400:
+                # Validation text is never echoed into the printable message (privacy fix).
+                assert (
+                    str(error.value)
+                    == "Request failed: 400 - Detail: validation failed (400)"
+                )
+                assert body["detail"] not in str(error.value)
+            else:
+                assert (
+                    str(error.value)
+                    == f"Request failed: {status} - Detail: {body['detail']}"
+                )
         else:
             assert client.search("quartz", **options) == []
             body = request.call_args.kwargs["json"]
