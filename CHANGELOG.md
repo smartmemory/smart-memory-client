@@ -1,3 +1,7 @@
+## Unreleased - Search error tests follow the no-echo messages (BUG-CLIENT-PY-ERROR-ECHOES-NOTE-TEXT-1 post-land F1)
+
+- test: `tests/test_search_metadata_filter.py` and `tests/contracts/test_lexical_channel_contract.py` assert the status-prefixed, no-echo search error message (raw detail stays on `.detail`, kept as asserted); tests only, no client change.
+
 ## Unreleased - Company defaults for members, inherited, private workspace handover count (WEB-MGMT-COMPANY-DEFAULTS-1)
 
 - feat: `get_private_workspace_handover()` reads `GET /memory/tenant/private-workspace-handover` (signed-in company admin, names only): `{people: [{user_id, display_name, private_workspaces}], total}`, how many private workspaces pass to the company admins if a person is removed. Typed errors as every other method (403, 503 `private_handover_count_unavailable`).
