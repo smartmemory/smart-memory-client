@@ -4,13 +4,13 @@ import json
 
 import pytest
 
-from smartmemory_client import SmartMemoryClient
-from smartmemory_client.client import (
+from smartmemory_client import (
     ReviewSettingUnavailableError,
+    SmartMemoryClient,
     SmartMemoryServerError,
-    _exception_for_status,
     is_held_for_review,
 )
+from smartmemory_client.client import _exception_for_status
 
 HELD = {"status": "held_for_review", "review_id": "rev-1", "item_id": "note-1", "user_id": "u1"}
 BODY = json.dumps(
