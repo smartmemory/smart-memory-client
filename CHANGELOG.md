@@ -1,3 +1,8 @@
+## Unreleased - A failed audit export keeps the earlier export (BUG-LITE-CLI-UNINSTALL-SYNC-DECIDE-1)
+
+- fix: `export_audit_events(dest=...)` writes beside `dest` and renames over it only when the export is complete. A failed or interrupted export leaves the existing file as it was and logs a WARNING.
+- test: `tests/test_audit_export_keeps_old_file.py`.
+
 ## Unreleased - Search error tests follow the no-echo messages (BUG-CLIENT-PY-ERROR-ECHOES-NOTE-TEXT-1 post-land F1)
 
 - test: `tests/test_search_metadata_filter.py` and `tests/contracts/test_lexical_channel_contract.py` assert the status-prefixed, no-echo search error message (raw detail stays on `.detail`, kept as asserted); tests only, no client change.
