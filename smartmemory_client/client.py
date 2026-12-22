@@ -150,6 +150,9 @@ def is_held_for_review(result: Any) -> bool:
     return isinstance(result, dict) and result.get("status") == "held_for_review"
 
 
+_UNSET_RULE = object()  # set_approval_rules: an argument not given is not sent
+
+
 def _detail_sentence(detail: str) -> str | None:
     """The service's ``detail`` sentence (a string, or ``detail.message``) from an error body, else ``None``."""
     try:
@@ -5529,6 +5532,75 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             ),
             "approval",
         )
+
+    # -- Approval rules (DECISION-APPROVAL-RULES-1) ----------------------------
+
+    def get_approval_rules(self) -> Dict[str, Any]:
+        """The workspace's approval rules: ``{rules_on, hold_types, approver_role, self_approval,
+        approval, plan_allows, can_change}`` (contract ``DECISION-APPROVAL-RULES-1/approval-rules-contract.json``)."""
+        return self._request("GET", "/memory/approval-rules")
+
+    def set_approval_rules(
+        self,
+        hold_types: Any = _UNSET_RULE,
+        approver_role: Any = _UNSET_RULE,
+        self_approval: Any = _UNSET_RULE,
+        workspace_id: Optional[str] = None,
+        if_match: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Set the approval rules through the workspace settings (only the arguments given are sent;
+        ``None`` resets a key to its default). ``hold_types`` is ``"all"`` or a list of decision types,
+        ``approver_role`` is ``any`` or ``admin``, ``self_approval`` is ``allowed``, ``person_only`` or
+        ``never``. Only a person signed in as themself with the workspace admin grant changes ``hold_types`` or
+        ``approver_role`` (never an API key, agent or connector), and turning one on needs a Team or Enterprise plan
+        (``SmartMemoryPermissionError`` otherwise)."""
+        review = {
+            k: v
+            for k, v in (
+                ("hold_types", hold_types),
+                ("approver_role", approver_role),
+                ("self_approval", self_approval),
+            )
+            if v is not _UNSET_RULE
+        }
+        if not review:
+            raise ValueError("set_approval_rules needs at least one rule")
+        wid = workspace_id or self.workspace_id
+        if not wid:
+            raise ValueError("set_approval_rules needs a workspace_id")
+        return self.update_workspace_settings(
+            {"review": review}, workspace_id=wid, if_match=if_match
+        )
+
+    def list_waiting_changes(self, limit: int = 50, offset: int = 0) -> Dict[str, Any]:
+        """The changes the approval rules hold in the workspace: ``{items, total, limit, offset}``; each
+        item names the review, the rule, the type, who proposed it and the setting that holds it."""
+        return self._request(
+            "GET",
+            "/memory/approval-rules/pending",
+            params={"limit": limit, "offset": offset},
+        )
+
+    def approve_waiting_change(self, review_id: str, reason: str) -> Dict[str, Any]:
+        """Approve one waiting change (the new version applies). A refused approval raises
+        ``SmartMemoryPermissionError`` with the service's sentence; an unknown id ``SmartMemoryNotFoundError``."""
+        return self._settle_waiting(review_id, "approve", reason)
+
+    def reject_waiting_change(self, review_id: str, reason: str) -> Dict[str, Any]:
+        """Reject one waiting change: the rule in force stays as it is."""
+        return self._settle_waiting(review_id, "reject", reason)
+
+    def _settle_waiting(self, review_id: str, verb: str, reason: str) -> Dict[str, Any]:
+        path = f"/memory/approval-rules/pending/{quote(review_id, safe='')}/{verb}"
+        try:
+            return self._request("POST", path, json_body={"reason": reason})
+        except SmartMemoryPermissionError as e:
+            sentence = _detail_sentence(e.detail)
+            if sentence is None:
+                raise
+            raise SmartMemoryPermissionError(
+                sentence, status_code=e.status_code, detail=e.detail
+            ) from e
 
     @staticmethod
     def _policy_view(
