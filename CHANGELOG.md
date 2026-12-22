@@ -1,3 +1,8 @@
+## Unreleased - Installing a pack can bring the packs it builds on (PACKS-BUILDS-ON-1)
+
+- feat: `install_pack(pack, bundle=, expected_plan=)`. Both are sent only when given.
+- test: `tests/test_pack_install.py`.
+
 ## Unreleased - A failed audit export keeps the earlier export (BUG-LITE-CLI-UNINSTALL-SYNC-DECIDE-1)
 
 - fix: `export_audit_events(dest=...)` writes beside `dest` and renames over it only when the export is complete. A failed or interrupted export leaves the existing file as it was and logs a WARNING.

@@ -3409,6 +3409,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         dry_run: bool = False,
         expected_pack_id: Optional[str] = None,
         expected_pack_version: Optional[str] = None,
+        bundle: Optional[List[Dict[str, Any]]] = None,
+        expected_plan: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Install one domain pack into the current workspace (ONTO-PACKS-INSTALL-1).
 
@@ -3422,16 +3424,21 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             dry_run: Preview only, nothing written.
             expected_pack_id: Optional pack id the file must carry.
             expected_pack_version: Optional pack version the file must carry.
+            bundle: The pack files this pack builds on, in any order. Packs already installed in the
+                workspace need not be sent. The whole stack is installed, or nothing is.
+            expected_plan: The ``plan_fingerprint`` of a preview. The install is refused
+                (``plan_changed``) when it would no longer do what the preview showed.
 
         Returns:
             Dict with ``status`` (``installed`` | ``already_installed`` | ``dry_run``),
-            ``pack_id``, ``pack_version``, ``fingerprint``, ``types``, ``relations``, ``kit``
-            and ``message``.
+            ``pack_id``, ``pack_version``, ``fingerprint``, ``types``, ``relations``, ``kit``,
+            ``message``, ``packs`` (every pack of the plan, bottom first, with its ``action``:
+            ``install`` | ``reuse`` | ``built_in``), ``plan_fingerprint`` and ``unused_bundle``.
 
         Raises:
-            SmartMemoryValidationError: a refusal (400, e.g. ``invalid_pack``, ``seed_not_installable``),
+            SmartMemoryValidationError: a refusal (400, e.g. ``invalid_pack``, ``missing_dependency``, ``dependency_cycle``),
                 a conflict (409: ``version_conflict``, ``other_version_active``, ``ambiguous_existing``,
-                ``name_collision``, ``concurrent_install``; a loser of a same-pack race gets the winner's
+                ``name_collision``, ``dependency_conflict``, ``plan_changed``, ``concurrent_install``; a loser of a same-pack race gets the winner's
                 answer or ``concurrent_install``) or a bad body (422);
                 ``.detail`` carries the service's ``{"detail": {"code", "reasons"}}`` body.
             SmartMemoryPermissionError: caller is not a workspace admin, for install and preview
@@ -3451,6 +3458,10 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             body["expected_pack_id"] = expected_pack_id
         if expected_pack_version is not None:
             body["expected_pack_version"] = expected_pack_version
+        if bundle is not None:
+            body["bundle"] = bundle
+        if expected_plan is not None:
+            body["expected_plan"] = expected_plan
         return self._request("POST", "/memory/ontology/packs/install", json_body=body)
 
     def list_installed_packs(self) -> Dict[str, Any]:
