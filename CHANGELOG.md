@@ -1,3 +1,8 @@
+## Unreleased - approval rules (DECISION-APPROVAL-RULES-1 slice 1, 2026-12-23)
+
+- feat: `get_approval_rules()`, `list_waiting_changes(limit, offset)`, `approve_waiting_change(review_id, reason)`, `reject_waiting_change(review_id, reason)` (one per `/memory/approval-rules` route) and `set_approval_rules(hold_types=..., approver_role=..., self_approval=...)` (through the workspace settings). A refused approval raises `SmartMemoryPermissionError` with the service's sentence; an unknown or another workspace's id raises `SmartMemoryNotFoundError`.
+- test: `tests/test_approval_rules_methods.py`.
+
 ## Unreleased - Edits that wait for review are recognisable (WS-NOTE-EDIT-REVIEW-SDK-1)
 
 - feat: `update()` returns the service's 202 answer as a dict, `{"status": "held_for_review", "review_id", "item_id"}`, when the workspace holds note edits for review (`review.note_edits=review`) and the edit changes the content or memory type. Nothing was written and the note is unchanged until a person approves it. New `is_held_for_review(result)` (package root export) tests for it. With the setting unset every answer is unchanged (receipt or `None`).
