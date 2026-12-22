@@ -87,6 +87,28 @@ def test_preview_and_expected_pair_are_sent(mock_request, client):
 
 
 @patch("httpx.Client.request")
+def test_packs_beneath_and_previewed_plan_are_sent_only_when_given(
+    mock_request, client
+):
+    """PACKS-BUILDS-ON-1."""
+    mock_request.return_value = _response(200, INSTALLED)
+    work, plan = {**PACK, "pack_id": "work"}, "sha256:" + "a" * 64
+    client.install_pack(PACK, bundle=[work], expected_plan=plan)
+    assert mock_request.call_args.kwargs["json"] == {
+        "pack": PACK,
+        "dry_run": False,
+        "bundle": [work],
+        "expected_plan": plan,
+    }
+    client.install_pack(PACK, bundle=[])
+    assert mock_request.call_args.kwargs["json"] == {
+        "pack": PACK,
+        "dry_run": False,
+        "bundle": [],
+    }
+
+
+@patch("httpx.Client.request")
 def test_half_pair_is_passed_through_for_the_service_to_refuse(mock_request, client):
     body = {"detail": {"code": "partial_expected", "reasons": ["give both or neither"]}}
     mock_request.return_value = _response(400, body)

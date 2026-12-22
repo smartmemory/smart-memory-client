@@ -1,3 +1,7 @@
+## Unreleased - Installing a pack can bring the packs it builds on (PACKS-BUILDS-ON-1)
+
+- feat: `install_pack(pack, bundle=, expected_plan=)`. Both are sent only when given.
+- test: `tests/test_pack_install.py`.
 ## Unreleased - approval rules (DECISION-APPROVAL-RULES-1 slice 1, 2026-12-23)
 
 - feat: `get_approval_rules()`, `list_waiting_changes(limit, offset)`, `approve_waiting_change(review_id, reason)`, `reject_waiting_change(review_id, reason)` (one per `/memory/approval-rules` route) and `set_approval_rules(hold_types=..., approver_role=..., self_approval=...)` (through the workspace settings). A refused approval raises `SmartMemoryPermissionError` with the service's sentence; an unknown or another workspace's id raises `SmartMemoryNotFoundError`.
