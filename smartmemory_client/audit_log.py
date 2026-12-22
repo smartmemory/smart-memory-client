@@ -261,7 +261,9 @@ def _write_lines(lines: Iterator[str], dest: Path) -> Path:
             for line in lines:
                 handle.write(line + "\n")
         return dest
-    target = dest.resolve()  # a symlink keeps pointing where it did; its file is the one replaced
+    target = (
+        dest.resolve()
+    )  # a symlink keeps pointing where it did; its file is the one replaced
     partial = target.with_name(f".export-{uuid4().hex}.partial")
     try:
         with partial.open("x", encoding="utf-8", newline="\n") as handle:
@@ -274,6 +276,9 @@ def _write_lines(lines: Iterator[str], dest: Path) -> Path:
         os.replace(partial, target)
     except BaseException:
         partial.unlink(missing_ok=True)
-        log.warning("Audit export did not finish; %s was left as it was and the partial export discarded", dest)
+        log.warning(
+            "Audit export did not finish; %s was left as it was and the partial export discarded",
+            dest,
+        )
         raise
     return dest
