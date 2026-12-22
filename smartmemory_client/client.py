@@ -135,7 +135,11 @@ class ReviewSettingUnavailableError(SmartMemoryServerError):
             body = json.loads(self.detail)
         except (TypeError, ValueError):
             return ""
-        inner = body.get("detail") if isinstance(body, dict) and isinstance(body.get("detail"), dict) else body
+        inner = (
+            body.get("detail")
+            if isinstance(body, dict) and isinstance(body.get("detail"), dict)
+            else body
+        )
         value = inner.get("setting") if isinstance(inner, dict) else None
         return value if isinstance(value, str) else ""
 
@@ -269,8 +273,15 @@ def _exception_for_status(
             wire = json.loads(detail)
         except (TypeError, ValueError):
             wire = {}
-        inner = wire.get("detail") if isinstance(wire, dict) and isinstance(wire.get("detail"), dict) else wire
-        if isinstance(inner, dict) and inner.get("error_code") == ReviewSettingUnavailableError.error_code:
+        inner = (
+            wire.get("detail")
+            if isinstance(wire, dict) and isinstance(wire.get("detail"), dict)
+            else wire
+        )
+        if (
+            isinstance(inner, dict)
+            and inner.get("error_code") == ReviewSettingUnavailableError.error_code
+        ):
             return ReviewSettingUnavailableError
     if status == 429:
         return SmartMemoryRateLimitError
