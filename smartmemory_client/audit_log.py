@@ -15,9 +15,12 @@ reads the contract code from the failed call.
 from __future__ import annotations
 
 import json
+import logging
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Union
+from uuid import uuid4
 
 from httpx import Response, TransportError
 
@@ -27,6 +30,7 @@ LIST_PATH = "/memory/audit/events"
 VERIFY_PATH = "/memory/audit/verify"
 EXPORT_PATH = LIST_PATH + "/export"
 EXPORT_FORMATS = ("csv", "jsonl")
+log = logging.getLogger(__name__)
 
 
 # 2. Helpers ------------------------------------------------------------------------------------------------------------
@@ -247,12 +251,29 @@ def _drain_lines(response: Response) -> Iterator[str]:
 
 
 def _write_lines(lines: Iterator[str], dest: Path) -> Path:
-    """Write the stream to ``dest``; a stream that fails midway leaves no partial file behind."""
-    try:
+    """Write the stream to ``dest``, replacing an existing file only once the new export is complete.
+
+    The lines go to a new file beside ``dest`` that is renamed over it at the end. A stream that fails midway removes
+    that file and leaves ``dest`` as it was. A pipe or device cannot be renamed over, so it is written directly.
+    """
+    if dest.exists() and not dest.is_file():
         with dest.open("w", encoding="utf-8", newline="\n") as handle:
             for line in lines:
                 handle.write(line + "\n")
+        return dest
+    target = dest.resolve()  # a symlink keeps pointing where it did; its file is the one replaced
+    partial = target.with_name(f".export-{uuid4().hex}.partial")
+    try:
+        with partial.open("x", encoding="utf-8", newline="\n") as handle:
+            for line in lines:
+                handle.write(line + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        if target.exists():
+            partial.chmod(target.stat().st_mode & 0o7777)
+        os.replace(partial, target)
     except BaseException:
-        dest.unlink(missing_ok=True)
+        partial.unlink(missing_ok=True)
+        log.warning("Audit export did not finish; %s was left as it was and the partial export discarded", dest)
         raise
     return dest
