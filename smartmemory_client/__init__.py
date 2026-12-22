@@ -48,6 +48,8 @@ from smartmemory_client.client import (
     SmartMemoryServerError,
     SmartMemorySubstrateError,
     SmartMemoryUnsupportedError,
+    ReviewSettingUnavailableError,
+    is_held_for_review,
 )
 from smartmemory_client.errors import WriteOutcomeUnknown
 from smartmemory_client.workflows import workflow_error_code
@@ -95,6 +97,8 @@ __all__ = [
     "SmartMemoryServerError",
     "SmartMemoryUnsupportedError",
     "SmartMemorySubstrateError",
+    "ReviewSettingUnavailableError",
+    "is_held_for_review",
     "MemoryItem",
     "ConversationContextModel",
     "SessionResponse",

@@ -122,6 +122,34 @@ class SmartMemorySubstrateError(SmartMemoryServerError):
     substrate error (``VectorSubstrateError``), surfaced instead of an empty page."""
 
 
+class ReviewSettingUnavailableError(SmartMemoryServerError):
+    """HTTP 503 ``review_setting_unavailable`` (WS-NOTE-EDIT-REVIEW-1): the workspace's review setting could not be
+    read, so an edit (``update``) was refused and nothing was written. Safe to retry shortly. ``setting`` names the
+    knob core could not read (for example ``review.note_edits``)."""
+
+    error_code = "review_setting_unavailable"
+
+    @property
+    def setting(self) -> str:
+        try:
+            body = json.loads(self.detail)
+        except (TypeError, ValueError):
+            return ""
+        inner = (
+            body.get("detail")
+            if isinstance(body, dict) and isinstance(body.get("detail"), dict)
+            else body
+        )
+        value = inner.get("setting") if isinstance(inner, dict) else None
+        return value if isinstance(value, str) else ""
+
+
+def is_held_for_review(result: Any) -> bool:
+    """True when an ``update`` answer says the edit was NOT applied and waits for a person to approve it
+    (``{"status": "held_for_review", "review_id": ..., "item_id": ...}``). The note is unchanged until then."""
+    return isinstance(result, dict) and result.get("status") == "held_for_review"
+
+
 def _detail_sentence(detail: str) -> str | None:
     """The service's ``detail`` sentence (a string, or ``detail.message``) from an error body, else ``None``."""
     try:
@@ -240,6 +268,21 @@ def _exception_for_status(
             and wire["detail"].get("error_code") == DecisionConflictError.error_code
         ):
             return DecisionConflictError
+    if status == 503:
+        try:
+            wire = json.loads(detail)
+        except (TypeError, ValueError):
+            wire = {}
+        inner = (
+            wire.get("detail")
+            if isinstance(wire, dict) and isinstance(wire.get("detail"), dict)
+            else wire
+        )
+        if (
+            isinstance(inner, dict)
+            and inner.get("error_code") == ReviewSettingUnavailableError.error_code
+        ):
+            return ReviewSettingUnavailableError
     if status == 429:
         return SmartMemoryRateLimitError
     if status == 404:
@@ -1866,7 +1909,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         properties: Optional[Dict[str, Any]] = None,
         write_mode: Optional[str] = None,
         expected_revision: Optional[Union[int, str]] = None,
-    ) -> Optional[Receipt]:
+    ) -> Union[Receipt, Dict[str, Any], None]:
         """
         Update a memory item (CORE-CRUD-UPDATE-1 contract).
 
@@ -1881,7 +1924,11 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
                 409 when the item moved on; nothing is retried and no new key is minted, keep your draft.
 
         Returns:
-            The edit :class:`Receipt` when the service admitted the edit as a run, else ``None``. A call that
+            A dict with ``status`` ``"held_for_review"`` (plus ``review_id`` and ``item_id``) when the workspace
+            holds note edits for review (``review.note_edits=review``) and the edit changes the content or memory
+            type: nothing was written and the note is unchanged until a person approves it (test with
+            :func:`is_held_for_review`; never report such an answer as updated). Otherwise the edit
+            :class:`Receipt` when the service admitted the edit as a run, else ``None``. A call that
             sent ``expected_revision`` and got no receipt back logs one WARNING: the precondition may not have
             been enforced.
 
@@ -1891,6 +1938,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             SmartMemoryNotFoundError: 404 — no item with that ID.
             SmartMemoryPermissionError: 401/403 — caller cannot modify it.
             SmartMemoryValidationError: 400/422 — body rejected.
+            ReviewSettingUnavailableError: 503 ``review_setting_unavailable`` (a ``SmartMemoryServerError``);
+                the review setting could not be read, nothing was written.
             SmartMemoryServerError: 5xx — server failure.
             SmartMemoryClientError: any other transport or unexpected failure.
 
@@ -1926,6 +1975,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             if conflict is None:
                 raise
             raise conflict from exc
+        if is_held_for_review(result):
+            return result
         if isinstance(result, dict) and "schema_version" in result:
             return parse_receipt(result)
         if expected_revision is not None:
