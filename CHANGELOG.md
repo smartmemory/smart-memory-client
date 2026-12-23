@@ -4,6 +4,13 @@
 - An empty list raises `ValueError` before any call, because it would have asked for the full copy. A filter name the server does not know raises `SmartMemoryValidationError`.
 - Needs a service that carries EXPORT-IMPORT-FILTERS-1. An older one ignores the filters and answers with the full copy.
 - test: `tests/test_okf_portability.py`.
+## Unreleased - Work checkpoints (CONTINUITY-SDK-1)
+
+- feat: `save_checkpoint()`, `get_latest_checkpoint()`, `list_checkpoints()` and `get_checkpoint()` call the `/memory/checkpoints` routes. A saved checkpoint holds the progress, what blocks it and one next action. When nothing was saved the answer is `state: "none"`.
+- feat: typed errors per server code in `smartmemory_client.errors`: `CheckpointNotFoundError`, `PlanNotFoundError`, `CheckpointsOffError`, `NextActionNotReadyError` (`unmet_dependencies`), `CheckpointInvalidError` (`field`). `get_checkpoint()` raises `ValueError` without a request for text that is not a checkpoint id.
+- feat: these five errors are exported from the package root too.
+- fix (CONTINUITY-PILOT-WAVE-1): an empty `thread` or `plan_id` raises `CheckpointInvalidError` with the field name before any request, instead of selecting other work. Leaving it out works as before. `save_checkpoint()` raises `WriteOutcomeUnknown` when the answer names no stored checkpoint: look at the thread before saving again.
+- test: `tests/test_checkpoints.py`.
 
 ## Unreleased - Installing a pack can bring the packs it builds on (PACKS-BUILDS-ON-1)
 
