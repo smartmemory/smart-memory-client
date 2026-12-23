@@ -10,27 +10,29 @@ from typing import Any, Dict, List, Mapping, Optional, TypedDict, Union
 
 
 class OkfFilters(TypedDict, total=False):
-    """One filter object for ``export_okf`` and ``import_okf``. Every name is optional, and a note must match all given."""
+    """One filter object for ``export_okf`` and ``import_okf``. Every name is optional, and a note must match all given.
 
-    kinds: Union[
-        str, List[str]
-    ]  #: memory types such as "decision", plus "entity", "reference" and "ontology"
-    from_date: Union[str, date]  #: this day or ISO 8601 time on (UTC without a zone)
-    to_date: Union[
-        str, date
-    ]  #: up to and including this day or time (UTC without a zone)
-    date_field: str  #: "created_at" (default) or "valid_start_time"
-    tags: Union[str, List[str]]  #: notes with any of these tags
-    sources: Union[str, List[str]]  #: notes whose origin or source is one of these
-    note_ids: Union[
-        str, List[str]
-    ]  #: these notes, by their id in the exported workspace
-    withheld_fields: (
-        str  #: "keep" (default) or "leave_out": the fields normal reads hide
-    )
-    leave_out: Union[
-        str, List[str]
-    ]  #: whole parts: "graph", "grounding", "evolution", "ontology"
+    Attributes:
+        kinds: Memory types such as "decision", plus "entity", "reference" and "ontology".
+        from_date: This day or ISO 8601 time on (UTC without a zone).
+        to_date: Up to and including this day or time (UTC without a zone).
+        date_field: "created_at" (default) or "valid_start_time".
+        tags: Notes with any of these tags.
+        sources: Notes whose origin or source is one of these.
+        note_ids: These notes, by their id in the exported workspace.
+        withheld_fields: "keep" (default) or "leave_out": the fields normal reads hide.
+        leave_out: Whole parts: "graph", "grounding", "evolution", "ontology".
+    """
+
+    kinds: Union[str, List[str]]
+    from_date: Union[str, date]
+    to_date: Union[str, date]
+    date_field: str
+    tags: Union[str, List[str]]
+    sources: Union[str, List[str]]
+    note_ids: Union[str, List[str]]
+    withheld_fields: str
+    leave_out: Union[str, List[str]]
 
 
 def okf_filter_params(filters: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
