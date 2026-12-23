@@ -1,3 +1,10 @@
+## Unreleased - Choose what an export writes and what an import takes (EXPORT-IMPORT-FILTERS-1)
+
+- feat: `export_okf(filters=...)` and `import_okf(..., filters=...)` take the same filter object (`OkfFilters`): `kinds`, `from_date`, `to_date`, `date_field`, `tags`, `sources`, `note_ids`, `withheld_fields` and `leave_out`. Without it nothing changes: the export is the full copy and the import takes the whole file.
+- An empty list raises `ValueError` before any call, because it would have asked for the full copy. A filter name the server does not know raises `SmartMemoryValidationError`.
+- Needs a service that carries EXPORT-IMPORT-FILTERS-1. An older one ignores the filters and answers with the full copy.
+- test: `tests/test_okf_portability.py`.
+
 ## Unreleased - Installing a pack can bring the packs it builds on (PACKS-BUILDS-ON-1)
 
 - feat: `install_pack(pack, bundle=, expected_plan=)`. Both are sent only when given.

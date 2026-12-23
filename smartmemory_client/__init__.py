@@ -52,6 +52,7 @@ from smartmemory_client.client import (
     is_held_for_review,
 )
 from smartmemory_client.errors import WriteOutcomeUnknown
+from smartmemory_client.okf_filters import OkfFilters
 from smartmemory_client.workflows import workflow_error_code
 from smartmemory_client.models import (
     ConversationContextModel,
@@ -81,6 +82,7 @@ except ImportError:
     __version__ = "0.0.0-dev"
 
 __all__ = [
+    "OkfFilters",
     "WriteOutcomeUnknown",
     "RemoteCallTiming",
     "SmartMemoryClient",

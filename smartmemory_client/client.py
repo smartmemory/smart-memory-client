@@ -54,6 +54,7 @@ from smartmemory_client.models.session import (
 from smartmemory_client import _save_transport as _transport
 from smartmemory_client._logging import url_for_log
 from smartmemory_client._sse import iter_events
+from smartmemory_client.okf_filters import OkfFilters, okf_filter_params
 from smartmemory_client.path_guard import path_id
 from smartmemory_client.workflows import WorkflowsMixin
 from smartmemory_client.audit_log import AuditLogMixin
@@ -7308,18 +7309,27 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             return None
         return result.get("value") if isinstance(result, dict) else None
 
-    def export_okf(self, *, vectors: Optional[bool] = None) -> bytes:
+    def export_okf(
+        self,
+        *,
+        vectors: Optional[bool] = None,
+        filters: Optional[OkfFilters] = None,
+    ) -> bytes:
         """Export this workspace as a gzipped OKF bundle.
+
+        The full copy by default. ``filters`` (EXPORT-IMPORT-FILTERS-1) keeps only what it names, see ``OkfFilters``:
+        ``export_okf(filters={"kinds": ["decision"], "from_date": "2026-11-01"})``. The file's index names what was left
+        out and why. A filter name the server does not know is a 422 (``SmartMemoryValidationError``), never ignored.
 
         Needs workspace admin or tenant admin: any other caller gets a 403. ``vectors`` (server default true) adds each
         item's stored vector, so an import with the same embedder skips re-embedding; false gives a smaller file
         (BUG-OKF-IMPORT-SLOW-1).
         """
-        params = (
-            None if vectors is None else {"vectors": "true" if vectors else "false"}
-        )
+        params: Dict[str, Any] = okf_filter_params(filters)
+        if vectors is not None:
+            params["vectors"] = "true" if vectors else "false"
         response = self._request(
-            "GET", "/memory/okf/export", params=params, return_response=True
+            "GET", "/memory/okf/export", params=params or None, return_response=True
         )
         return response.content
 
@@ -7329,8 +7339,13 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         *,
         background: bool = False,
         carry_loosened_settings: bool = False,
+        filters: Optional[OkfFilters] = None,
     ) -> dict:
         """Import a gzipped OKF bundle into this workspace.
+
+        The whole file by default. ``filters`` (EXPORT-IMPORT-FILTERS-1) takes only what it names, with the same options
+        as ``export_okf``; ``filter.import`` in the result counts what was left out and why, and ``filter.export`` is what
+        the file says its export left out. Without filters ``filter.import`` is null.
 
         The import merges into what is already there (BUG-EXPORT-CLEAR-IMPORT-DUPLICATE-DECISIONS-1). The result adds
         ``created``, ``merged``, ``links_added``, ``replacements_restored`` and ``replacements_not_restored`` to
@@ -7346,7 +7361,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         ``settings.not_applied`` with the reason. ``settings.carry_loosened`` reports ``requested``, ``honoured`` and
         ``why_not``.
         """
-        params = {}
+        params: Dict[str, Any] = okf_filter_params(filters)
         if background:
             params["background"] = "true"
         if carry_loosened_settings:
