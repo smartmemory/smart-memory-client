@@ -297,3 +297,55 @@ class DecisionConflictError(SmartMemoryValidationError):
     @property
     def message(self) -> str:
         return str(self._wire().get("message") or "")
+
+
+# --- Work checkpoints (CORE-PLAN-NEXT-LOOP-1): one class per contract error code ---
+
+
+class CheckpointNotFoundError(SmartMemoryNotFoundError):
+    """HTTP 404 ``checkpoint_not_found``: no such checkpoint for this caller. Another workspace's checkpoint, or
+    another user's personal one, reads the same way, so existence is not disclosed."""
+
+    error_code = "checkpoint_not_found"
+
+
+class PlanNotFoundError(SmartMemoryNotFoundError):
+    """HTTP 404 ``plan_not_found``: ``save_checkpoint`` named a plan this caller cannot see; nothing was saved."""
+
+    error_code = "plan_not_found"
+
+
+class CheckpointsOffError(SmartMemoryNotFoundError):
+    """HTTP 404 ``checkpoints_off``: checkpoints are switched off on this service. This is not "no checkpoint"."""
+
+    error_code = "checkpoints_off"
+
+
+class NextActionNotReadyError(SmartMemoryValidationError):
+    """HTTP 409 ``next_action_not_ready``: the next action's plan task cannot start yet; nothing was saved.
+    ``unmet_dependencies`` lists the task ids that are not complete."""
+
+    error_code = "next_action_not_ready"
+
+    @property
+    def unmet_dependencies(self) -> list[str]:
+        return list(_checkpoint_detail(self.detail).get("unmet_dependencies") or [])
+
+
+class CheckpointInvalidError(SmartMemoryValidationError):
+    """HTTP 400 ``checkpoint_invalid``: the request was rejected. ``field`` names the request field at fault."""
+
+    error_code = "checkpoint_invalid"
+
+    @property
+    def field(self) -> Optional[str]:
+        return _checkpoint_detail(self.detail).get("field")
+
+
+def _checkpoint_detail(body: str) -> Dict[str, Any]:
+    """The ``detail`` object of a checkpoint error body, or ``{}`` when the body carries none."""
+    try:
+        detail = json.loads(body).get("detail")
+    except (TypeError, ValueError, AttributeError):
+        return {}
+    return detail if isinstance(detail, dict) else {}
