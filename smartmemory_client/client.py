@@ -5511,6 +5511,16 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         params = {"status": status, "limit": limit, "offset": offset}
         return self._request("GET", "/memory/reasoning/reviews", params=params)
 
+    def get_conflict_review(self, review_id: str) -> Dict[str, Any]:
+        """Read one conflict review by id: the ConflictReview row ``list_conflict_reviews`` shows.
+
+        Raises ``SmartMemoryNotFoundError`` for an id that is missing, hidden from the caller or
+        another workspace's (the service does not say which).
+        """
+        return self._request(
+            "GET", f"/memory/reasoning/reviews/{quote(review_id, safe='')}"
+        )
+
     def settle_conflict_review(
         self, review_id: str, action: str, reason: str
     ) -> Dict[str, Any]:
