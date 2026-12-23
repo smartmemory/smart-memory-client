@@ -400,6 +400,9 @@ page = client.list_conflict_reviews(status="open", limit=50)
 for review in page["items"]:
     print(review["id"], review["trigger"], review["conflict"]["existing_fact"], "->", review["conflict"]["new_fact"])
 
+# Open one by id: the same row, whether it is still open or already resolved.
+review = client.get_conflict_review(review["id"])
+
 # Settle one: keep_a (the stored fact), keep_b (the new one; applies a proposed replacement) or keep_both.
 # The server records you (the authenticated caller) as the actor.
 client.settle_conflict_review(review["id"], "keep_b", "Checked the signed sheet")

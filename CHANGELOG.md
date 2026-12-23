@@ -12,6 +12,10 @@
 - feat: `update()` returns the service's 202 answer as a dict, `{"status": "held_for_review", "review_id", "item_id"}`, when the workspace holds note edits for review (`review.note_edits=review`) and the edit changes the content or memory type. Nothing was written and the note is unchanged until a person approves it. New `is_held_for_review(result)` (package root export) tests for it. With the setting unset every answer is unchanged (receipt or `None`).
 - feat: a 503 `review_setting_unavailable` raises the new `ReviewSettingUnavailableError` (a `SmartMemoryServerError`; `error_code`, `setting`, `status_code` 503); nothing was written, retry shortly. Exported from the package root.
 - test: `tests/test_note_edit_held_for_review.py`.
+## Unreleased - Read one review by id (REVIEW-SINGLE-READ-1, 2026-12-22)
+
+- feat: `get_conflict_review(review_id)` reads `GET /memory/reasoning/reviews/{review_id}` (contract `OUTREACH-MARIUS-HITL-SURFACE-1/review-queue-contract.json` version 4). A missing, hidden or foreign id raises `SmartMemoryNotFoundError`.
+- test: `tests/test_conflict_review_methods.py`.
 
 ## Unreleased - A failed audit export keeps the earlier export (BUG-LITE-CLI-UNINSTALL-SYNC-DECIDE-1)
 
