@@ -4,6 +4,9 @@
 - An empty list raises `ValueError` before any call, because it would have asked for the full copy. A filter name the server does not know raises `SmartMemoryValidationError`.
 - Needs a service that carries EXPORT-IMPORT-FILTERS-1. An older one ignores the filters and answers with the full copy.
 - test: `tests/test_okf_portability.py`.
+## Unreleased - The delete answer can say why a decision's note stays (BUG-DASH-DECISION-ROWS-DOUBLED-1, 2026-12-24)
+
+- docs: `delete()` names the new optional answer field `source_note_kept`. The method still returns nothing. No behavior change.
 ## Unreleased - Work checkpoints (CONTINUITY-SDK-1)
 
 - feat: `save_checkpoint()`, `get_latest_checkpoint()`, `list_checkpoints()` and `get_checkpoint()` call the `/memory/checkpoints` routes. A saved checkpoint holds the progress, what blocks it and one next action. When nothing was saved the answer is `state: "none"`.
