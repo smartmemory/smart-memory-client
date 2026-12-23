@@ -2,6 +2,7 @@
 
 - feat: `save_checkpoint()`, `get_latest_checkpoint()`, `list_checkpoints()` and `get_checkpoint()` call the `/memory/checkpoints` routes. A saved checkpoint holds the progress, what blocks it and one next action. When nothing was saved the answer is `state: "none"`.
 - feat: typed errors per server code in `smartmemory_client.errors`: `CheckpointNotFoundError`, `PlanNotFoundError`, `CheckpointsOffError`, `NextActionNotReadyError` (`unmet_dependencies`), `CheckpointInvalidError` (`field`). `get_checkpoint()` raises `ValueError` without a request for text that is not a checkpoint id.
+- feat: these five errors are exported from the package root too.
 - test: `tests/test_checkpoints.py`.
 
 ## Unreleased - Installing a pack can bring the packs it builds on (PACKS-BUILDS-ON-1)

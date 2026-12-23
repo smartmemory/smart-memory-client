@@ -202,3 +202,18 @@ def test_frozen_cases_e1_e3_e4_e6_e11():
     with pytest.raises(PlanNotFoundError):
         priya.save_checkpoint("x", ACTION, plan_id="plan_does_not_exist")
     assert issubclass(PlanNotFoundError, SmartMemoryClientError)
+
+
+def test_checkpoint_errors_are_exported_from_the_package_root():
+    import smartmemory_client
+    from smartmemory_client import errors
+
+    for name in (
+        "CheckpointInvalidError",
+        "CheckpointNotFoundError",
+        "CheckpointsOffError",
+        "NextActionNotReadyError",
+        "PlanNotFoundError",
+    ):
+        assert getattr(smartmemory_client, name) is getattr(errors, name)
+        assert name in smartmemory_client.__all__
