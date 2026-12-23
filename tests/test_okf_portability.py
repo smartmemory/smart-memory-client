@@ -145,6 +145,26 @@ def test_import_okf_carry_loosened_settings_sends_the_flag(mock_request):
         client.close()
 
 
+@patch("httpx.Client.request")
+def test_import_okf_restore_deleted_sends_the_flag(mock_request):
+    """BUG-SERVICE-IMPORT-BRINGS-BACK-DELETED-1: deleted notes come back only when asked."""
+    mock_request.return_value = _response(payload={"imported": 0})
+
+    client = _client()
+    try:
+        client.import_okf(ARCHIVE, restore_deleted=True)
+        assert mock_request.call_args.kwargs["params"] == {"restore_deleted": "true"}
+        client.import_okf(ARCHIVE, background=True, restore_deleted=True)
+        assert mock_request.call_args.kwargs["params"] == {
+            "background": "true",
+            "restore_deleted": "true",
+        }
+        client.import_okf(ARCHIVE, restore_deleted=False)
+        assert mock_request.call_args.kwargs["params"] is None
+    finally:
+        client.close()
+
+
 FILTERS = {
     "kinds": ["decision", "semantic"],
     "from_date": date(2026, 11, 1),

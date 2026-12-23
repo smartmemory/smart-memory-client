@@ -1,3 +1,8 @@
+## Unreleased - An import leaves out notes deleted in the workspace (BUG-SERVICE-IMPORT-BRINGS-BACK-DELETED-1)
+
+- feat: `import_okf(..., restore_deleted=True)` brings back notes that were deleted in the workspace after the backup was made. Without it they stay out, and `deleted_here` in the result says so (`left_out`, `others_left_out`).
+- Needs a service that carries BUG-SERVICE-IMPORT-BRINGS-BACK-DELETED-1. An older one ignores the option and brings deleted notes back.
+- test: `tests/test_okf_portability.py`.
 ## Unreleased - Choose what an export writes and what an import takes (EXPORT-IMPORT-FILTERS-1)
 
 - feat: `export_okf(filters=...)` and `import_okf(..., filters=...)` take the same filter object (`OkfFilters`): `kinds`, `from_date`, `to_date`, `date_field`, `tags`, `sources`, `note_ids`, `withheld_fields` and `leave_out`. Without it nothing changes: the export is the full copy and the import takes the whole file.
