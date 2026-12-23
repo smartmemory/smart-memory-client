@@ -60,6 +60,11 @@ from smartmemory_client.audit_log import AuditLogMixin
 from smartmemory_client.receipt import Receipt, parse_receipt
 from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes lived here before 2.0)
     STAGE_CHAIN_CODES,
+    CheckpointInvalidError,
+    CheckpointNotFoundError,
+    CheckpointsOffError,
+    NextActionNotReadyError,
+    PlanNotFoundError,
     DecisionHistoryProtectedError,
     IdempotencyConflictError,
     ReceiptError,
@@ -151,6 +156,18 @@ def is_held_for_review(result: Any) -> bool:
 
 
 _UNSET_RULE = object()  # set_approval_rules: an argument not given is not sent
+
+_CHECKPOINT_ID = re.compile(r"ckpt_[0-9a-f]{12}")
+_CHECKPOINT_ERRORS: Dict[str, type[SmartMemoryClientError]] = {
+    cls.error_code: cls
+    for cls in (
+        CheckpointInvalidError,
+        CheckpointNotFoundError,
+        CheckpointsOffError,
+        NextActionNotReadyError,
+        PlanNotFoundError,
+    )
+}
 
 
 def _detail_sentence(detail: str) -> str | None:
@@ -1902,6 +1919,122 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """Mark a plan as failed."""
         return self._request(
             "POST", f"/memory/plans/{plan_id}/fail", json_body={"reason": reason}
+        )
+
+    # ------------------------------------------------------------------
+    # Work checkpoints (CORE-PLAN-NEXT-LOOP-1)
+    # ------------------------------------------------------------------
+
+    def _checkpoint_request(self, method: str, endpoint: str, **kwargs: Any) -> Any:
+        """``_request`` that turns a checkpoint error code into its typed exception."""
+        try:
+            return self._request(method, endpoint, **kwargs)
+        except SmartMemoryClientError as e:
+            code = _body_error_code(e.detail)
+            exc_cls = _CHECKPOINT_ERRORS.get(code) if code else None
+            if exc_cls is None:
+                raise
+            raise exc_cls(
+                str(e), status_code=e.status_code, detail=e.detail
+            ) from e
+
+    def save_checkpoint(
+        self,
+        progress: str,
+        next_action: Dict[str, Any],
+        thread: Optional[str] = None,
+        plan_id: Optional[str] = None,
+        blocker: Optional[Dict[str, Any]] = None,
+        sources: Optional[List[Dict[str, Any]]] = None,
+        visibility: Optional[str] = None,
+        created_by: str = "",
+        agent_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Save where work stopped (``POST /memory/checkpoints``). Append only.
+
+        Args:
+            progress: What is done, in plain words.
+            next_action: ``{"text", "action_kind", "task_id"?}``; ``action_kind`` is
+                task, wait, ask or other.
+            thread: Line of work. Server default: ``plan_id`` when given, else ``default``.
+            plan_id: The plan this work belongs to.
+            blocker: ``{"text", "waiting_on", "task_id"?}``, or None.
+            sources: ``[{"ref_type", "ref", "field"}]``.
+            visibility: ``workspace`` or ``personal``; None takes the server setting.
+            created_by: Session or agent label.
+            agent_id: Agent the checkpoint is written for.
+
+        Returns:
+            The stored Checkpoint.
+
+        Raises:
+            CheckpointInvalidError, PlanNotFoundError, NextActionNotReadyError,
+            CheckpointsOffError.
+        """
+        optional = {
+            "thread": thread,
+            "plan_id": plan_id,
+            "blocker": blocker,
+            "sources": sources,
+            "visibility": visibility,
+            "created_by": created_by or None,
+            "agent_id": agent_id,
+        }
+        body: Dict[str, Any] = {"progress": progress, "next_action": next_action}
+        body.update({k: v for k, v in optional.items() if v is not None})
+        return self._checkpoint_request("POST", "/memory/checkpoints", json_body=body)
+
+    def get_latest_checkpoint(
+        self, thread: Optional[str] = None, plan_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """The checkpoint to resume from (``GET /memory/checkpoints/latest``).
+
+        Returns:
+            ``{"state": "found" | "derived" | "none", "checkpoint": {...} | None}``.
+            ``none`` means nothing was saved and there is no plan to derive from.
+
+        Raises:
+            CheckpointsOffError: checkpoints are switched off.
+        """
+        params = {
+            k: v
+            for k, v in (("thread", thread), ("plan_id", plan_id))
+            if v is not None
+        }
+        return self._checkpoint_request(
+            "GET", "/memory/checkpoints/latest", params=params
+        )
+
+    def list_checkpoints(
+        self, thread: str = "default", limit: int = 10
+    ) -> Dict[str, Any]:
+        """Stored checkpoints on a thread, newest first (``GET /memory/checkpoints``).
+
+        Returns:
+            ``{"thread", "checkpoints": [...]}``.
+
+        Raises:
+            CheckpointInvalidError: bad thread or ``limit`` outside 1 to 50.
+            CheckpointsOffError: checkpoints are switched off.
+        """
+        return self._checkpoint_request(
+            "GET",
+            "/memory/checkpoints",
+            params={"thread": thread, "limit": limit},
+        )
+
+    def get_checkpoint(self, checkpoint_id: str) -> Dict[str, Any]:
+        """One checkpoint by id (``GET /memory/checkpoints/{checkpoint_id}``).
+
+        Raises:
+            ValueError: the id is not a checkpoint id (no request is made).
+            CheckpointNotFoundError: not there for this caller.
+            CheckpointsOffError: checkpoints are switched off.
+        """
+        if not _CHECKPOINT_ID.fullmatch(str(checkpoint_id)):
+            raise ValueError(f"Invalid checkpoint id {checkpoint_id!r}")
+        return self._checkpoint_request(
+            "GET", f"/memory/checkpoints/{checkpoint_id}"
         )
 
     def update(
