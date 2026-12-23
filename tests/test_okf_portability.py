@@ -1,8 +1,13 @@
 """Unit tests for OKF bundle portability client methods."""
 
+from datetime import date
 from unittest.mock import MagicMock, patch
 
-from smartmemory_client import SmartMemoryClient
+import httpx
+import pytest
+
+from smartmemory_client import SmartMemoryClient, SmartMemoryValidationError
+from smartmemory_client.okf_filters import okf_filter_params
 
 
 BASE_URL = "http://localhost:9001"
@@ -138,3 +143,73 @@ def test_import_okf_carry_loosened_settings_sends_the_flag(mock_request):
         assert mock_request.call_args.kwargs["params"] is None
     finally:
         client.close()
+
+
+FILTERS = {
+    "kinds": ["decision", "semantic"],
+    "from_date": date(2026, 11, 1),
+    "to_date": "2026-11-30",
+    "tags": "red",
+    "leave_out": ["graph", "ontology"],
+}
+FILTER_PARAMS = {
+    "kinds": ["decision", "semantic"],
+    "from_date": "2026-11-01",
+    "to_date": "2026-11-30",
+    "tags": "red",
+    "leave_out": "graph,ontology",
+}
+
+
+@patch("httpx.Client.request")
+def test_export_and_import_send_the_same_filters(mock_request):
+    """EXPORT-IMPORT-FILTERS-1: one filter object for both directions, beside each call's own options."""
+    mock_request.return_value = _response(content=ARCHIVE, payload={"imported": 1})
+
+    client = _client()
+    try:
+        client.export_okf(vectors=False, filters=FILTERS)
+        sent = mock_request.call_args.kwargs["params"]
+        assert sent == {**FILTER_PARAMS, "vectors": "false"}
+        client.import_okf(ARCHIVE, background=True, filters=FILTERS)
+        sent = mock_request.call_args.kwargs["params"]
+        assert sent == {**FILTER_PARAMS, "background": "true"}
+        client.export_okf(filters={"tags": None})
+        assert mock_request.call_args.kwargs["params"] is None
+    finally:
+        client.close()
+
+
+def test_a_list_goes_out_as_a_repeated_parameter():
+    params = okf_filter_params({"tags": ["a,b", "c"]})
+    assert str(httpx.QueryParams(params)) == "tags=a%2Cb&tags=c"
+
+
+@patch("httpx.Client.request")
+def test_an_empty_filter_list_is_refused_not_sent_as_the_full_copy(mock_request):
+    client = _client()
+    try:
+        with pytest.raises(ValueError, match="tags"):
+            client.export_okf(filters={"tags": []})
+        with pytest.raises(ValueError, match="note_ids"):
+            client.import_okf(ARCHIVE, filters={"note_ids": []})
+    finally:
+        client.close()
+    mock_request.assert_not_called()
+
+
+@patch("httpx.Client.request")
+def test_an_unknown_filter_name_reaches_the_server_and_its_422_is_raised(mock_request):
+    request = httpx.Request("GET", f"{BASE_URL}/memory/okf/export")
+    detail = {"error_type": "unknown_option", "unknown": ["kindz"]}
+    mock_request.return_value = httpx.Response(
+        422, json={"detail": detail}, request=request
+    )
+
+    client = _client()
+    try:
+        with pytest.raises(SmartMemoryValidationError):
+            client.export_okf(filters={"kindz": "decision"})
+    finally:
+        client.close()
+    assert mock_request.call_args.kwargs["params"] == {"kindz": "decision"}
