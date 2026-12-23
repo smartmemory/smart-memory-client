@@ -2074,7 +2074,9 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         Delete a memory item.
 
         Returns nothing. The service answer also says whether the erasure finished (``erasure_incomplete``,
-        ``erasure_pending``, ``cleanup_queued``: a kept cleanup record the next delete in the workspace finishes);
+        ``erasure_pending``, ``cleanup_queued``: a kept cleanup record the next delete in the workspace finishes) and, when a decision
+        went and the note it was made from stays, why (``source_note_kept``: ``other_author``, ``still_used``,
+        ``no_right`` or ``not_checked``);
         this method does not return it, read ``DELETE /memory/{item_id}`` over HTTP to see it.
 
         Args:

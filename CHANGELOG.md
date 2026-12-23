@@ -1,3 +1,7 @@
+## Unreleased - The delete answer can say why a decision's note stays (BUG-DASH-DECISION-ROWS-DOUBLED-1, 2026-12-24)
+
+- docs: `delete()` names the new optional answer field `source_note_kept`. The method still returns nothing. No behavior change.
+
 ## Unreleased - Installing a pack can bring the packs it builds on (PACKS-BUILDS-ON-1)
 
 - feat: `install_pack(pack, bundle=, expected_plan=)`. Both are sent only when given.
