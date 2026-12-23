@@ -25,9 +25,11 @@ from smartmemory_client.errors import (
     SmartMemoryPermissionError,
     SmartMemoryServerError,
     SmartMemoryValidationError,
+    WriteOutcomeUnknown,
 )
 
 CKPT = "ckpt_0123456789ab"
+RECEIPT = {"kind": "stored", "checkpoint_id": CKPT}
 ACTION = {"text": "Ask Dana", "action_kind": "ask"}
 CALLS = {
     "save": lambda c: c.save_checkpoint("Half done", ACTION),
@@ -52,7 +54,8 @@ def mocked(status, payload, seen=None):
 
 @pytest.mark.parametrize("name", CALLS)
 def test_happy_path_returns_the_body(name):
-    assert CALLS[name](mocked(200, {"ok": name})) == {"ok": name}
+    body = {**RECEIPT, "ok": name}
+    assert CALLS[name](mocked(200, body)) == body
 
 
 @pytest.mark.parametrize(
@@ -101,7 +104,7 @@ def test_each_contract_code_has_its_exception(status, code, exc):
 
 def test_request_shapes():
     seen = []
-    client = mocked(200, {}, seen)
+    client = mocked(200, RECEIPT, seen)
     client.save_checkpoint("Half done", ACTION)
     client.get_latest_checkpoint()
     client.get_latest_checkpoint(thread="a/b", plan_id="p1")
@@ -125,6 +128,53 @@ def test_an_id_that_is_not_a_checkpoint_id_is_never_sent(bad):
     with pytest.raises(ValueError):
         mocked(200, {}, seen).get_checkpoint(bad)
     assert seen == []
+
+
+@pytest.mark.parametrize(
+    "call,field",
+    [
+        (lambda c: c.save_checkpoint("Half done", ACTION, thread=""), "thread"),
+        (lambda c: c.save_checkpoint("Half done", ACTION, plan_id=""), "plan_id"),
+        (lambda c: c.get_latest_checkpoint(thread=""), "thread"),
+        (lambda c: c.get_latest_checkpoint(plan_id=""), "plan_id"),
+        (lambda c: c.list_checkpoints(thread=""), "thread"),
+    ],
+)
+def test_an_empty_thread_or_plan_id_is_refused_and_never_sent(call, field):
+    seen = []
+    with pytest.raises(CheckpointInvalidError) as raised:
+        call(mocked(200, RECEIPT, seen))
+    assert raised.value.field == field
+    assert seen == []
+
+
+@pytest.mark.parametrize(
+    "status,content",
+    [
+        (200, b"{}"),
+        (204, b""),
+        (200, b""),
+        (200, b"not json Half done"),
+        (200, b"[]"),
+        (201, b'{"kind": "stored", "checkpoint_id": null}'),
+        (200, b'{"kind": "derived", "checkpoint_id": "ckpt_0123456789ab"}'),
+        (200, b'{"kind": "stored", "checkpoint_id": "Half done"}'),
+    ],
+)
+def test_a_save_without_a_stored_receipt_is_never_reported_as_saved(status, content):
+    seen = []
+
+    def handle(request):
+        seen.append(request)
+        return httpx.Response(status, content=content)
+
+    client = mocked(200, {})
+    client._client = httpx.Client(transport=httpx.MockTransport(handle))
+    with pytest.raises(WriteOutcomeUnknown) as raised:
+        client.save_checkpoint("Half done", ACTION)
+    assert "look at the thread before saving again" in str(raised.value)
+    assert "Half done" not in str(raised.value) + raised.value.detail
+    assert len(seen) == 1
 
 
 # --- Frozen cases against a real service ---------------------------------------------------------------------------

@@ -73,6 +73,7 @@ from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes
     SaveConflictError,
     SmartMemoryClientError,
     SmartMemoryNotFoundError,
+    WriteOutcomeUnknown,
     SmartMemoryPermissionError,
     SmartMemoryRateLimitError,
     SmartMemoryRoutingConflictError,
@@ -1925,6 +1926,15 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
     # Work checkpoints (CORE-PLAN-NEXT-LOOP-1)
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _refuse_empty_selectors(**selectors: Optional[str]) -> None:
+        """An empty thread or plan_id is refused before the request: the server would read it as other work."""
+        for field, value in selectors.items():
+            if value == "":
+                message = f"{field} must not be empty"
+                detail = {"code": "checkpoint_invalid", "message": message, "field": field}
+                raise CheckpointInvalidError(message, status_code=400, detail=json.dumps({"detail": detail}))
+
     def _checkpoint_request(self, method: str, endpoint: str, **kwargs: Any) -> Any:
         """``_request`` that turns a checkpoint error code into its typed exception."""
         try:
@@ -1970,7 +1980,10 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         Raises:
             CheckpointInvalidError, PlanNotFoundError, NextActionNotReadyError,
             CheckpointsOffError.
+            WriteOutcomeUnknown: the answer named no stored checkpoint, so it may or may not have been
+                stored. Look at the thread before saving again.
         """
+        self._refuse_empty_selectors(thread=thread, plan_id=plan_id)
         optional = {
             "thread": thread,
             "plan_id": plan_id,
@@ -1982,7 +1995,22 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         }
         body: Dict[str, Any] = {"progress": progress, "next_action": next_action}
         body.update({k: v for k, v in optional.items() if v is not None})
-        return self._checkpoint_request("POST", "/memory/checkpoints", json_body=body)
+        response = self._checkpoint_request("POST", "/memory/checkpoints", json_body=body, return_response=True)
+        try:
+            checkpoint = response.json()
+        except ValueError:
+            checkpoint = None
+        if not (
+            isinstance(checkpoint, dict)
+            and checkpoint.get("kind") == "stored"
+            and _CHECKPOINT_ID.fullmatch(str(checkpoint.get("checkpoint_id")))
+        ):
+            raise WriteOutcomeUnknown(
+                "Checkpoint save is unconfirmed: the answer named no stored checkpoint, so it may or may not have "
+                "been stored. Call get_latest_checkpoint() and look at the thread before saving again.",
+                status_code=response.status_code,
+            )
+        return checkpoint
 
     def get_latest_checkpoint(
         self, thread: Optional[str] = None, plan_id: Optional[str] = None
@@ -1996,6 +2024,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         Raises:
             CheckpointsOffError: checkpoints are switched off.
         """
+        self._refuse_empty_selectors(thread=thread, plan_id=plan_id)
         params = {
             k: v
             for k, v in (("thread", thread), ("plan_id", plan_id))
@@ -2017,6 +2046,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             CheckpointInvalidError: bad thread or ``limit`` outside 1 to 50.
             CheckpointsOffError: checkpoints are switched off.
         """
+        self._refuse_empty_selectors(thread=thread)
         return self._checkpoint_request(
             "GET",
             "/memory/checkpoints",
