@@ -1932,8 +1932,14 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         for field, value in selectors.items():
             if value == "":
                 message = f"{field} must not be empty"
-                detail = {"code": "checkpoint_invalid", "message": message, "field": field}
-                raise CheckpointInvalidError(message, status_code=400, detail=json.dumps({"detail": detail}))
+                detail = {
+                    "code": "checkpoint_invalid",
+                    "message": message,
+                    "field": field,
+                }
+                raise CheckpointInvalidError(
+                    message, status_code=400, detail=json.dumps({"detail": detail})
+                )
 
     def _checkpoint_request(self, method: str, endpoint: str, **kwargs: Any) -> Any:
         """``_request`` that turns a checkpoint error code into its typed exception."""
@@ -1944,9 +1950,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             exc_cls = _CHECKPOINT_ERRORS.get(code) if code else None
             if exc_cls is None:
                 raise
-            raise exc_cls(
-                str(e), status_code=e.status_code, detail=e.detail
-            ) from e
+            raise exc_cls(str(e), status_code=e.status_code, detail=e.detail) from e
 
     def save_checkpoint(
         self,
@@ -1995,7 +1999,9 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         }
         body: Dict[str, Any] = {"progress": progress, "next_action": next_action}
         body.update({k: v for k, v in optional.items() if v is not None})
-        response = self._checkpoint_request("POST", "/memory/checkpoints", json_body=body, return_response=True)
+        response = self._checkpoint_request(
+            "POST", "/memory/checkpoints", json_body=body, return_response=True
+        )
         try:
             checkpoint = response.json()
         except ValueError:
@@ -2026,9 +2032,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """
         self._refuse_empty_selectors(thread=thread, plan_id=plan_id)
         params = {
-            k: v
-            for k, v in (("thread", thread), ("plan_id", plan_id))
-            if v is not None
+            k: v for k, v in (("thread", thread), ("plan_id", plan_id)) if v is not None
         }
         return self._checkpoint_request(
             "GET", "/memory/checkpoints/latest", params=params
@@ -2063,9 +2067,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """
         if not _CHECKPOINT_ID.fullmatch(str(checkpoint_id)):
             raise ValueError(f"Invalid checkpoint id {checkpoint_id!r}")
-        return self._checkpoint_request(
-            "GET", f"/memory/checkpoints/{checkpoint_id}"
-        )
+        return self._checkpoint_request("GET", f"/memory/checkpoints/{checkpoint_id}")
 
     def update(
         self,
