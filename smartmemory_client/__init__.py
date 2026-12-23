@@ -51,7 +51,14 @@ from smartmemory_client.client import (
     ReviewSettingUnavailableError,
     is_held_for_review,
 )
-from smartmemory_client.errors import WriteOutcomeUnknown
+from smartmemory_client.errors import (
+    CheckpointInvalidError,
+    CheckpointNotFoundError,
+    CheckpointsOffError,
+    NextActionNotReadyError,
+    PlanNotFoundError,
+    WriteOutcomeUnknown,
+)
 from smartmemory_client.workflows import workflow_error_code
 from smartmemory_client.models import (
     ConversationContextModel,
@@ -98,6 +105,11 @@ __all__ = [
     "SmartMemoryUnsupportedError",
     "SmartMemorySubstrateError",
     "ReviewSettingUnavailableError",
+    "CheckpointInvalidError",
+    "CheckpointNotFoundError",
+    "CheckpointsOffError",
+    "NextActionNotReadyError",
+    "PlanNotFoundError",
     "is_held_for_review",
     "MemoryItem",
     "ConversationContextModel",
