@@ -1,6 +1,6 @@
 ## Unreleased - A review answer can say which recorded answer it was given on (BUG-REVIEW-SETTLE-NO-EXPECTED-ANSWER-1, 2026-12-24)
 
-- feat: `settle_conflict_review(..., expected_answer_tag=...)` sends the `answer_tag` of the row that was read. When the recorded answer changed since, the service answers 409 (`SmartMemoryValidationError`) and records nothing. Without it nothing changes.
+- feat: `settle_conflict_review(..., expected_answer_tag=...)` sends the `answer_tag` of the row that was read. When the recorded answer changed since, the service answers 409 (`SmartMemoryValidationError`) and your answer is not recorded. Without it nothing changes.
 - Needs a service that carries this change. An older one refuses the field with 422, and its rows have no `answer_tag`.
 
 ## Unreleased - A save receipt that says failed or deleted is read (BUG-SDK-RECEIPT-REFUSES-END-STATES-1)

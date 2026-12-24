@@ -5542,8 +5542,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         admin's ``set_review_approval("anyone")`` lets everyone settle.
 
         ``expected_answer_tag`` is the ``answer_tag`` of the row you read. When somebody recorded
-        another answer since, the service answers 409 (``SmartMemoryValidationError``) and records
-        nothing: read the review again before you answer. Without it no comparison is made.
+        another answer since, the service answers 409 (``SmartMemoryValidationError``) and your
+        answer is not recorded: read the review again before you answer. Without it no comparison is made.
         """
         body = {"action": action, "reason": reason}
         if expected_answer_tag is not None:

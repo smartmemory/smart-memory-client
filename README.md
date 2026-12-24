@@ -419,7 +419,7 @@ review = client.get_conflict_review(review["id"])
 
 # Settle one: keep_a (the stored fact), keep_b (the new one; applies a proposed replacement) or keep_both.
 # The server records you (the authenticated caller) as the actor.
-# expected_answer_tag refuses the answer (409, nothing recorded) when somebody answered since you read the row.
+# expected_answer_tag refuses the answer (409, your answer is not recorded) when somebody answered since you read the row.
 client.settle_conflict_review(
     review["id"], "keep_b", "Checked the signed sheet", expected_answer_tag=review["answer_tag"]
 )
