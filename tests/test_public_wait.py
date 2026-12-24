@@ -667,7 +667,8 @@ def test_a_search_failure_is_refused_not_read_as_not_listed(caplog):
         drive(observe_search(client, "q", "m-1"), wait="stored", deadline_s=1.0)
     assert transport.calls == 1
     assert warnings(caplog) == [
-        WARN_PREFIX + "search('q') failed (SmartMemoryServerError: Request failed: 500 - Detail: boom)"
+        WARN_PREFIX
+        + "search('q') failed (SmartMemoryServerError: Request failed: 500 - Detail: boom)"
     ]
 
 

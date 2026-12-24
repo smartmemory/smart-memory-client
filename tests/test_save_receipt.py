@@ -828,15 +828,32 @@ def test_storage_stage_default_omits_strategy_and_explicit_value_passes_through(
 
 # ── BUG-SDK-RECEIPT-REFUSES-END-STATES-1: the 1.2 background-save receipts ────────────────────────────────────────
 
-BG = json.loads((Path(__file__).parent / "data" / "save_receipt_background_fixtures.json").read_text())
+BG = json.loads(
+    (
+        Path(__file__).parent / "data" / "save_receipt_background_fixtures.json"
+    ).read_text()
+)
 
 
 @pytest.mark.parametrize("name", list(BG["examples"]))
 def test_every_contract_1_2_example_is_read(name):
     wire = BG["examples"][name]
     r = parse_receipt(wire)
-    assert (r.processing_stage, r.execution_state, r.outcome, r.terminal, r.reason) == tuple(
-        wire[k] for k in ("processing_stage", "execution_state", "outcome", "terminal", "reason")
+    assert (
+        r.processing_stage,
+        r.execution_state,
+        r.outcome,
+        r.terminal,
+        r.reason,
+    ) == tuple(
+        wire[k]
+        for k in (
+            "processing_stage",
+            "execution_state",
+            "outcome",
+            "terminal",
+            "reason",
+        )
     )
 
 
@@ -852,8 +869,12 @@ def test_await_returns_an_end_state_receipt(client, monkeypatch, clock, name, ta
     end = BG["examples"][name]
     fake = FakeTransport(end)
     monkeypatch.setattr(client, "_request", fake)
-    got = client.await_receipt(parse_receipt(BG["examples"]["pending_stored"]), target=target)
-    if target == "stored":  # the pending receipt already is stored: no read, and it is still pending
+    got = client.await_receipt(
+        parse_receipt(BG["examples"]["pending_stored"]), target=target
+    )
+    if (
+        target == "stored"
+    ):  # the pending receipt already is stored: no read, and it is still pending
         assert (got.outcome, got.terminal, fake.calls) == (None, False, [])
     else:
         assert (got.outcome, got.terminal) == (end["outcome"], True)
@@ -884,7 +905,11 @@ def _changed(name, **change):
         (_changed("retrying", reason="allowance"), "malformed_receipt"),
         (_changed("retrying", outcome="completed"), "malformed_receipt"),
         (
-            _changed("extracted", schema_version="1.1", error={"code": "extraction_failed", "message": "m"}),
+            _changed(
+                "extracted",
+                schema_version="1.1",
+                error={"code": "extraction_failed", "message": "m"},
+            ),
             "unsupported_state",
         ),
     ],
