@@ -262,6 +262,20 @@ print(f"Ingested: {result['item_id']}")
 print(f"Queued for processing: {result['queued']}")
 ```
 
+#### How a background save ends
+
+A hosted save can return once the note is stored (`processing_stage` `"stored"`) while the model reader runs in the
+background. `client.await_receipt(receipt, target="extracted")` returns the receipt the run ended with. Check
+`outcome`, because a terminal receipt is not by itself a completed save:
+
+| `processing_stage` | `outcome` | Meaning |
+|---|---|---|
+| `extracted` | `completed` | The model reader finished. |
+| `failed` | `failed` | The reader failed (`receipt.error.code` `extraction_failed`). The note stays stored and searchable. |
+| `deleted` | `no_op` | The note was deleted before the reader wrote. |
+
+While the reader retries, the receipt stays pending with `reason` `"retry_backoff"`.
+
 ### Links and Relationships
 
 ```python

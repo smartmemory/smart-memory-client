@@ -1,3 +1,9 @@
+## Unreleased - A save receipt that says failed or deleted is read (BUG-SDK-RECEIPT-REFUSES-END-STATES-1)
+
+- fix: a hosted background save that ends `processing_stage` `failed` or `deleted` (receipt contract 1.2) returns a `Receipt` from `add()`, `ingest()` and `await_receipt()`. Before, they raised `ReceiptError` `unsupported_state`. `failed` has `outcome` `failed` and `error.code` `extraction_failed`; it is not a completed save.
+- A receipt that breaks the contract's conditions for these states or for a queued save raises `ReceiptError` `malformed_receipt`. A 1.1 receipt with a 1.2 value raises `unsupported_state`, and a queued 1.1 receipt with a `reason` is now refused.
+- test: `tests/test_save_receipt.py`, `tests/data/save_receipt_background_fixtures.json`.
+
 ## Unreleased - Choose what an export writes and what an import takes (EXPORT-IMPORT-FILTERS-1)
 
 - feat: `export_okf(filters=...)` and `import_okf(..., filters=...)` take the same filter object (`OkfFilters`): `kinds`, `from_date`, `to_date`, `date_field`, `tags`, `sources`, `note_ids`, `withheld_fields` and `leave_out`. Without it nothing changes: the export is the full copy and the import takes the whole file.
