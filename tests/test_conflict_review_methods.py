@@ -141,6 +141,20 @@ class TestSettleConflictReview:
             "reason": "Checked the sheet",
         }
 
+    @pytest.mark.parametrize("tag", ["unanswered", "0" * 32, ""])
+    @patch("httpx.Client.request")
+    def test_settle_sends_the_tag_it_is_given(self, mock_req, client, tag):
+        """An empty tag is sent too: the service refuses it, the SDK does not drop the check."""
+        mock_req.return_value = _ok({"id": "conflict_a", "answer_tag": "1" * 32})
+        client.settle_conflict_review(
+            "conflict_a", "keep_a", "r", expected_answer_tag=tag
+        )
+        assert mock_req.call_args[1]["json"] == {
+            "action": "keep_a",
+            "reason": "r",
+            "expected_answer_tag": tag,
+        }
+
     @patch("httpx.Client.request")
     def test_settle_quotes_the_review_id(self, mock_req, client):
         mock_req.return_value = _ok({})
