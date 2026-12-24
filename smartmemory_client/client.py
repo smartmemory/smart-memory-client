@@ -5524,7 +5524,11 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         )
 
     def settle_conflict_review(
-        self, review_id: str, action: str, reason: str
+        self,
+        review_id: str,
+        action: str,
+        reason: str,
+        expected_answer_tag: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Settle one review: ``action`` is ``keep_a``, ``keep_b`` or ``keep_both``.
 
@@ -5536,8 +5540,14 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         message is the service's own sentence ("Only a person or an API key can approve reviews in
         this workspace ..."), unchanged. Under ``person_only`` a key is refused too. A workspace
         admin's ``set_review_approval("anyone")`` lets everyone settle.
+
+        ``expected_answer_tag`` is the ``answer_tag`` of the row you read. When somebody recorded
+        another answer since, the service answers 409 (``SmartMemoryValidationError``) and records
+        nothing: read the review again before you answer. Without it no comparison is made.
         """
         body = {"action": action, "reason": reason}
+        if expected_answer_tag is not None:
+            body["expected_answer_tag"] = expected_answer_tag
         try:
             return self._request(
                 "POST",
