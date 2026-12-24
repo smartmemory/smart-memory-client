@@ -4,6 +4,7 @@
 - fix: `compare` is a reserved segment under `/memory/decisions/`, so an id spelled that way is refused before a request.
 - Needs a service that carries DECISION-COMPARE-DATES-1.
 - test: `tests/test_compare_dates_sdk.py` (recorded responses). The real-service check is `smart-memory-service` `tests/security/test_decision_compare_dates_notes.py::TestCompareDatesNotes::test_sdk_client_returns_the_route_answer`.
+
 ## Unreleased - A review answer can say which recorded answer it was given on (BUG-REVIEW-SETTLE-NO-EXPECTED-ANSWER-1, 2026-12-24)
 
 - feat: `settle_conflict_review(..., expected_answer_tag=...)` sends the `answer_tag` of the row that was read. When the recorded answer changed since, the service answers 409 (`SmartMemoryValidationError`) and your answer is not recorded. Without it nothing changes.
