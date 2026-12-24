@@ -6644,6 +6644,36 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         params["scope"] = json.dumps(scope, separators=(",", ":"))
         return self._decision_view_get("/memory/decisions/site-rules", params=params)
 
+    def compare_decision_dates(
+        self,
+        start: Union[str, datetime],
+        end: Union[str, datetime],
+        *,
+        site: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """What changed in the rules between two dates (DECISION-COMPARE-DATES-1).
+
+        Args:
+            start: The first date. A bare ``YYYY-MM-DD`` is the end of that day, UTC. Datetimes use UTC.
+            end: The second date, on or after the first. The two are never swapped.
+            site: One site, for example ``"07"`` (default: the whole workspace).
+
+        Returns:
+            Dict with ``from``, ``to``, ``site``, ``changes`` (oldest first, each with ``kind``: ``added``,
+            ``replaced``, ``retracted``, ``restored`` or ``ended``, ``site``, ``took_effect``, ``recorded_by``, ``reason``,
+            ``before`` and ``after``, each ``{decision_id, content, in_force_from}`` or ``None``), ``counts`` (one number
+            per kind plus ``unchanged``) and ``undated`` (1.x rules with no date, never placed on a guessed date).
+            A rule the caller cannot read is never listed or counted.
+
+        Raises:
+            SmartMemoryValidationError: 400 ``invalid_date``, ``reversed_dates`` or ``invalid_site``.
+            SmartMemoryServerError: 503 ``decision_scan_cap``.
+        """
+        params: Dict[str, Any] = _scoped_options(**{"from": start, "to": end})
+        if site is not None:
+            params["site"] = site
+        return self._decision_view_get("/memory/decisions/compare", params=params)
+
     def list_decision_auto_changes(
         self,
         *,

@@ -1,3 +1,10 @@
+## Unreleased - What changed in the rules between two dates (DECISION-COMPARE-DATES-1, 2026-12-24)
+
+- feat: `SmartMemoryClient.compare_decision_dates(start, end, *, site=None)` reads `GET /memory/decisions/compare`: the rules added, replaced, retracted, restored or ended between two dates, with the old and new text, when each took effect and who recorded it, plus `counts` (with `unchanged`) and `undated`. A bare day is the end of that day, UTC. 400 `invalid_date`, `reversed_dates` and `invalid_site` raise `SmartMemoryValidationError` with `error_code`.
+- fix: `compare` is a reserved segment under `/memory/decisions/`, so an id spelled that way is refused before a request.
+- Needs a service that carries DECISION-COMPARE-DATES-1.
+- test: `tests/test_compare_dates_sdk.py` (recorded responses). The real-service check is `smart-memory-service` `tests/security/test_decision_compare_dates_notes.py::TestCompareDatesNotes::test_sdk_client_returns_the_route_answer`.
+
 ## Unreleased - A review answer can say which recorded answer it was given on (BUG-REVIEW-SETTLE-NO-EXPECTED-ANSWER-1, 2026-12-24)
 
 - feat: `settle_conflict_review(..., expected_answer_tag=...)` sends the `answer_tag` of the row that was read. When the recorded answer changed since, the service answers 409 (`SmartMemoryValidationError`) and your answer is not recorded. Without it nothing changes.
