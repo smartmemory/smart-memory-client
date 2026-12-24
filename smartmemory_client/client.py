@@ -7526,6 +7526,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         *,
         background: bool = False,
         carry_loosened_settings: bool = False,
+        restore_deleted: bool = False,
         filters: Optional[OkfFilters] = None,
     ) -> dict:
         """Import a gzipped OKF bundle into this workspace.
@@ -7547,12 +7548,19 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         ``admin:settings`` scope importing an export of its own account; otherwise each such setting is named in
         ``settings.not_applied`` with the reason. ``settings.carry_loosened`` reports ``requested``, ``honoured`` and
         ``why_not``.
+
+        ``restore_deleted=True`` (BUG-SERVICE-IMPORT-BRINGS-BACK-DELETED-1) brings back notes that were deleted in this
+        workspace after the file was made. By default they stay out, and ``deleted_here`` in the result says so:
+        ``left_out`` counts the deletions you may know of, and ``others_left_out`` is true when somebody else deleted
+        others. The server knows of deletions only on the Team and Enterprise plans, for a limited time.
         """
         params: Dict[str, Any] = okf_filter_params(filters)
         if background:
             params["background"] = "true"
         if carry_loosened_settings:
             params["carry_loosened_settings"] = "true"
+        if restore_deleted:
+            params["restore_deleted"] = "true"
         return self._request(
             "POST",
             "/memory/okf/import",

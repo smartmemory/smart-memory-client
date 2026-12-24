@@ -3,6 +3,11 @@
 - feat: `settle_conflict_review(..., expected_answer_tag=...)` sends the `answer_tag` of the row that was read. When the recorded answer changed since, the service answers 409 (`SmartMemoryValidationError`) and your answer is not recorded. Without it nothing changes.
 - Needs a service that carries this change. An older one refuses the field with 422, and its rows have no `answer_tag`.
 
+## Unreleased - An import leaves out notes deleted in the workspace (BUG-SERVICE-IMPORT-BRINGS-BACK-DELETED-1)
+
+- feat: `import_okf(..., restore_deleted=True)` brings back notes that were deleted in the workspace after the backup was made. Without it they stay out, and `deleted_here` in the result says so (`left_out`, `others_left_out`).
+- Needs a service that carries BUG-SERVICE-IMPORT-BRINGS-BACK-DELETED-1. An older one ignores the option and brings deleted notes back.
+- test: `tests/test_okf_portability.py`.
 ## Unreleased - A save receipt that says failed or deleted is read (BUG-SDK-RECEIPT-REFUSES-END-STATES-1)
 
 - fix: a hosted background save that ends `processing_stage` `failed` or `deleted` (receipt contract 1.2) returns a `Receipt` from `add()`, `ingest()` and `await_receipt()`. Before, they raised `ReceiptError` `unsupported_state`. `failed` has `outcome` `failed` and `error.code` `extraction_failed`; it is not a completed save.
