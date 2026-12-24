@@ -5,6 +5,9 @@ and ``x-reader-decoder``). This module is the *reader*, not the producer's exact
 
 * any ``1.x`` minor is accepted and unknown optional fields stay available as opaque data (``Receipt.raw``,
   ``Receipt.context``);
+* from 1.2 a background save can end ``processing_stage`` ``failed`` (the note is stored but the model reader
+  failed: ``outcome`` ``failed``, never a completed save) or ``deleted`` (``outcome`` ``no_op``); a receipt that
+  breaks the contract's conditions for those, or for a queued save, raises ``malformed_receipt``;
 * an unsupported major raises ``ReceiptError(code="unsupported_version")`` with the handle that could be decoded;
 * an unknown subject kind raises ``unsupported_subject``, an unknown stage/execution/outcome/reason/availability
   value raises ``unsupported_state``; both carry ``run_id``/``status_url`` and the opaque value, never success;
@@ -25,6 +28,23 @@ logger = logging.getLogger(__name__)
 SUPPORTED_MAJOR = 1
 
 PROCESSING_STAGES = frozenset({"received", "stored", "extracted"})
+#: First minor whose background saves can end ``failed`` or ``deleted`` (contract amendment 1.2).
+BACKGROUND_MINOR = 2
+#: End stage -> the fields the contract fixes for it. Both are terminal; ``failed`` is never a completed save.
+_END_STAGES = {
+    "failed": {
+        "terminal": True,
+        "execution_state": "failed",
+        "outcome": "failed",
+        "result_availability": "none",
+    },
+    "deleted": {
+        "terminal": True,
+        "execution_state": "completed",
+        "outcome": "no_op",
+        "result_availability": "none",
+    },
+}
 EXECUTION_STATES = frozenset(
     {"queued", "waiting", "running", "paused", "completed", "failed", "dead"}
 )
@@ -212,6 +232,38 @@ def legacy_no_status() -> ReceiptError:
     )
 
 
+def _minor(version: str) -> int:
+    minor = version.partition(".")[2]
+    return int(minor) if minor.isdecimal() else 0
+
+
+def _broken_condition(wire: Mapping[str, Any], minor: int) -> Optional[str]:
+    """The contract condition a receipt of known values breaks, else ``None``.
+
+    A queued save says why it waits only on 1.2+, and only ``retry_backoff``. 1.2+ also keeps a queued save
+    pending, and fixes the fields of the ``failed`` and ``deleted`` end stages.
+    """
+    stage = wire.get("processing_stage")
+    if wire.get("execution_state") == "queued":
+        allowed = (None, "retry_backoff") if minor >= BACKGROUND_MINOR else (None,)
+        if wire.get("reason") not in allowed:
+            return f"a queued receipt cannot carry reason {wire['reason']!r}"
+        if minor >= BACKGROUND_MINOR and (
+            wire["terminal"] or wire.get("outcome") is not None
+        ):
+            return "a queued receipt is not terminal and has no outcome"
+    for name, value in _END_STAGES.get(stage, {}).items():
+        if wire.get(name) != value:
+            return f"processing_stage {stage} needs {name} {value!r}"
+    if stage == "failed":
+        error = wire.get("error")
+        if not isinstance(error, Mapping) or not all(
+            isinstance(error.get(name), str) for name in ("code", "message")
+        ):
+            return "processing_stage failed needs an error with code and message"
+    return None
+
+
 def parse_receipt(wire: Any, *, legacy_bridge: bool = False) -> Receipt:
     """Decode one receipt body following ``x-reader-decoder``; raise ``ReceiptError`` for anything else.
 
@@ -265,10 +317,14 @@ def parse_receipt(wire: Any, *, legacy_bridge: bool = False) -> Receipt:
     for name in ("run_id", "status_url"):
         if not isinstance(wire.get(name), str) or not wire[name]:
             raise _refuse("malformed_receipt", f"receipt has no {name}", wire)
+    minor = _minor(version)
+    stages = PROCESSING_STAGES
+    if minor >= BACKGROUND_MINOR:
+        stages = stages | _END_STAGES.keys()
     unknown = {
         name: wire[name]
         for name, allowed in (
-            ("processing_stage", PROCESSING_STAGES),
+            ("processing_stage", stages),
             ("execution_state", EXECUTION_STATES),
             ("outcome", OUTCOMES),
             ("reason", REASONS),
@@ -276,6 +332,13 @@ def parse_receipt(wire: Any, *, legacy_bridge: bool = False) -> Receipt:
         )
         if wire.get(name) is not None and wire[name] not in allowed
     }
+    error = wire.get("error")
+    if (
+        minor < BACKGROUND_MINOR
+        and isinstance(error, Mapping)
+        and error.get("code") == "extraction_failed"
+    ):
+        unknown["error.code"] = error["code"]
     if unknown:
         raise _refuse(
             "unsupported_state",
@@ -289,6 +352,9 @@ def parse_receipt(wire: Any, *, legacy_bridge: bool = False) -> Receipt:
             "receipt has no terminal flag or result_availability",
             wire,
         )
+    broken = _broken_condition(wire, minor)
+    if broken:
+        raise _refuse("malformed_receipt", broken, wire)
     raw = _wrap(dict(wire))
     return Receipt(
         schema_version=version,

@@ -95,8 +95,8 @@ class ReceiptError(SmartMemoryClientError):
     """The server answered, but the body is not a receipt this client can read as success.
 
     ``code`` is one of ``unsupported_version`` (major other than 1), ``unsupported_subject``,
-    ``unsupported_state`` (an enum value this reader does not know), ``malformed_receipt`` (a required
-    field is missing or has the wrong type) or ``not_a_receipt`` (a legacy projection or an old-style body).
+    ``unsupported_state`` (an enum value this reader does not know at that ``schema_version``),
+    ``malformed_receipt`` (a required field is missing, has the wrong type or breaks a contract condition) or ``not_a_receipt`` (a legacy projection or an old-style body).
     The handle survives: ``run_id`` and ``status_url`` are filled whenever the body carried them, and
     ``raw`` is the decoded body, so a caller can keep polling or show the opaque value. Never success.
     """
