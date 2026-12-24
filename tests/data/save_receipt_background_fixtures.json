@@ -1,0 +1,173 @@
+{
+  "_source": "smart-memory-docs origin/main 0a21474cdba4 docs/features/SM2-SAVE-1/save-receipt-contract.json: examples[24..28] and x-negative-examples[13..15], copied verbatim",
+  "examples": {
+    "pending_stored": {
+      "subject": {
+        "kind": "item_save",
+        "item_id": "mem_123"
+      },
+      "run_id": "run_bg_1",
+      "status_url": "/memory/status/run_bg_1",
+      "client_timed_out": false,
+      "revision": 1,
+      "execution_epoch": 1,
+      "schema_version": "1.2",
+      "processing_stage": "stored",
+      "execution_state": "queued",
+      "outcome": null,
+      "terminal": false,
+      "reason": null,
+      "result_availability": "pending",
+      "placement": "service",
+      "status_version": 1,
+      "retry_after_ms": 1000
+    },
+    "retrying": {
+      "subject": {
+        "kind": "item_save",
+        "item_id": "mem_123"
+      },
+      "run_id": "run_bg_1",
+      "status_url": "/memory/status/run_bg_1",
+      "client_timed_out": false,
+      "revision": 1,
+      "execution_epoch": 1,
+      "schema_version": "1.2",
+      "processing_stage": "stored",
+      "execution_state": "queued",
+      "outcome": null,
+      "terminal": false,
+      "reason": "retry_backoff",
+      "result_availability": "pending",
+      "placement": "service",
+      "status_version": 3,
+      "retry_after_ms": 1000
+    },
+    "extracted": {
+      "subject": {
+        "kind": "item_save",
+        "item_id": "mem_123"
+      },
+      "run_id": "run_bg_1",
+      "status_url": "/memory/status/run_bg_1",
+      "client_timed_out": false,
+      "revision": 1,
+      "execution_epoch": 1,
+      "schema_version": "1.2",
+      "processing_stage": "extracted",
+      "execution_state": "completed",
+      "outcome": "completed",
+      "terminal": true,
+      "reason": null,
+      "result_availability": "none",
+      "placement": "service",
+      "status_version": 2
+    },
+    "failed": {
+      "subject": {
+        "kind": "item_save",
+        "item_id": "mem_123"
+      },
+      "run_id": "run_bg_1",
+      "status_url": "/memory/status/run_bg_1",
+      "client_timed_out": false,
+      "revision": 1,
+      "execution_epoch": 1,
+      "schema_version": "1.2",
+      "processing_stage": "failed",
+      "execution_state": "failed",
+      "outcome": "failed",
+      "terminal": true,
+      "reason": null,
+      "result_availability": "none",
+      "placement": "service",
+      "status_version": 4,
+      "error": {
+        "code": "extraction_failed",
+        "message": "The model reader failed (timeout); the note is stored and searchable."
+      }
+    },
+    "deleted": {
+      "subject": {
+        "kind": "item_save",
+        "item_id": "mem_123"
+      },
+      "run_id": "run_bg_1",
+      "status_url": "/memory/status/run_bg_1",
+      "client_timed_out": false,
+      "revision": "unavailable",
+      "execution_epoch": 1,
+      "schema_version": "1.2",
+      "processing_stage": "deleted",
+      "execution_state": "completed",
+      "outcome": "no_op",
+      "terminal": true,
+      "reason": null,
+      "result_availability": "none",
+      "placement": "service",
+      "status_version": 2
+    }
+  },
+  "negatives": {
+    "terminal_pending_stored": {
+      "subject": {
+        "kind": "item_save",
+        "item_id": "mem_123"
+      },
+      "run_id": "run_bg_1",
+      "status_url": "/memory/status/run_bg_1",
+      "client_timed_out": false,
+      "revision": 1,
+      "execution_epoch": 1,
+      "schema_version": "1.2",
+      "processing_stage": "stored",
+      "execution_state": "queued",
+      "outcome": null,
+      "terminal": true,
+      "reason": null,
+      "result_availability": "pending",
+      "placement": "service",
+      "status_version": 1
+    },
+    "failed_without_error": {
+      "subject": {
+        "kind": "item_save",
+        "item_id": "mem_123"
+      },
+      "run_id": "run_bg_1",
+      "status_url": "/memory/status/run_bg_1",
+      "client_timed_out": false,
+      "revision": 1,
+      "execution_epoch": 1,
+      "schema_version": "1.2",
+      "processing_stage": "failed",
+      "execution_state": "failed",
+      "outcome": "failed",
+      "terminal": true,
+      "reason": null,
+      "result_availability": "none",
+      "placement": "service",
+      "status_version": 4
+    },
+    "deleted_at_1_1": {
+      "subject": {
+        "kind": "item_save",
+        "item_id": "mem_123"
+      },
+      "run_id": "run_bg_1",
+      "status_url": "/memory/status/run_bg_1",
+      "client_timed_out": false,
+      "revision": 1,
+      "execution_epoch": 1,
+      "schema_version": "1.1",
+      "processing_stage": "deleted",
+      "execution_state": "completed",
+      "outcome": "no_op",
+      "terminal": true,
+      "reason": null,
+      "result_availability": "none",
+      "placement": "service",
+      "status_version": 2
+    }
+  }
+}

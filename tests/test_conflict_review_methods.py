@@ -92,6 +92,36 @@ class TestListConflictReviews:
             client.list_conflict_reviews()
 
 
+class TestGetConflictReview:
+    @patch("httpx.Client.request")
+    def test_get_reads_one_row_and_quotes_the_id(self, mock_req, client):
+        mock_req.return_value = _ok({"id": "conflict_a", "status": "open"})
+        assert client.get_conflict_review("conflict_a")["status"] == "open"
+        assert mock_req.call_args[0] == (
+            "GET",
+            f"{BASE}/memory/reasoning/reviews/conflict_a",
+        )
+        client.get_conflict_review("../../workspaces/x")
+        assert mock_req.call_args[0][1] == (
+            f"{BASE}/memory/reasoning/reviews/..%2F..%2Fworkspaces%2Fx"
+        )
+
+    @pytest.mark.parametrize(
+        ("status", "error"),
+        [
+            (404, SmartMemoryNotFoundError),
+            (403, SmartMemoryPermissionError),
+            (422, SmartMemoryValidationError),
+            (500, SmartMemoryServerError),
+        ],
+    )
+    @patch("httpx.Client.request")
+    def test_get_errors_are_typed(self, mock_req, client, status, error):
+        mock_req.return_value = _error(status)
+        with pytest.raises(error):
+            client.get_conflict_review("conflict_a")
+
+
 class TestSettleConflictReview:
     @patch("httpx.Client.request")
     def test_settle_posts_action_and_reason_only(self, mock_req, client):
@@ -109,6 +139,20 @@ class TestSettleConflictReview:
         assert mock_req.call_args[1]["json"] == {
             "action": "keep_b",
             "reason": "Checked the sheet",
+        }
+
+    @pytest.mark.parametrize("tag", ["unanswered", "0" * 32, ""])
+    @patch("httpx.Client.request")
+    def test_settle_sends_the_tag_it_is_given(self, mock_req, client, tag):
+        """An empty tag is sent too: the service refuses it, the SDK does not drop the check."""
+        mock_req.return_value = _ok({"id": "conflict_a", "answer_tag": "1" * 32})
+        client.settle_conflict_review(
+            "conflict_a", "keep_a", "r", expected_answer_tag=tag
+        )
+        assert mock_req.call_args[1]["json"] == {
+            "action": "keep_a",
+            "reason": "r",
+            "expected_answer_tag": tag,
         }
 
     @patch("httpx.Client.request")

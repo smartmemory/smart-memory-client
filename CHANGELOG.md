@@ -4,6 +4,16 @@
 - fix: `compare` is a reserved segment under `/memory/decisions/`, so an id spelled that way is refused before a request.
 - Needs a service that carries DECISION-COMPARE-DATES-1.
 - test: `tests/test_compare_dates_sdk.py` (recorded responses). The real-service check is `smart-memory-service` `tests/security/test_decision_compare_dates_notes.py::TestCompareDatesNotes::test_sdk_client_returns_the_route_answer`.
+## Unreleased - A review answer can say which recorded answer it was given on (BUG-REVIEW-SETTLE-NO-EXPECTED-ANSWER-1, 2026-12-24)
+
+- feat: `settle_conflict_review(..., expected_answer_tag=...)` sends the `answer_tag` of the row that was read. When the recorded answer changed since, the service answers 409 (`SmartMemoryValidationError`) and your answer is not recorded. Without it nothing changes.
+- Needs a service that carries this change. An older one refuses the field with 422, and its rows have no `answer_tag`.
+
+## Unreleased - A save receipt that says failed or deleted is read (BUG-SDK-RECEIPT-REFUSES-END-STATES-1)
+
+- fix: a hosted background save that ends `processing_stage` `failed` or `deleted` (receipt contract 1.2) returns a `Receipt` from `add()`, `ingest()` and `await_receipt()`. Before, they raised `ReceiptError` `unsupported_state`. `failed` has `outcome` `failed` and `error.code` `extraction_failed`; it is not a completed save.
+- A receipt that breaks the contract's conditions for these states or for a queued save raises `ReceiptError` `malformed_receipt`. A 1.1 receipt with a 1.2 value raises `unsupported_state`, and a queued 1.1 receipt with a `reason` is now refused.
+- test: `tests/test_save_receipt.py`, `tests/data/save_receipt_background_fixtures.json`.
 
 ## Unreleased - Choose what an export writes and what an import takes (EXPORT-IMPORT-FILTERS-1)
 
@@ -11,6 +21,9 @@
 - An empty list raises `ValueError` before any call, because it would have asked for the full copy. A filter name the server does not know raises `SmartMemoryValidationError`.
 - Needs a service that carries EXPORT-IMPORT-FILTERS-1. An older one ignores the filters and answers with the full copy.
 - test: `tests/test_okf_portability.py`.
+## Unreleased - The delete answer can say why a decision's note stays (BUG-DASH-DECISION-ROWS-DOUBLED-1, 2026-12-24)
+
+- docs: `delete()` names the new optional answer field `source_note_kept`. The method still returns nothing. No behavior change.
 ## Unreleased - Work checkpoints (CONTINUITY-SDK-1)
 
 - feat: `save_checkpoint()`, `get_latest_checkpoint()`, `list_checkpoints()` and `get_checkpoint()` call the `/memory/checkpoints` routes. A saved checkpoint holds the progress, what blocks it and one next action. When nothing was saved the answer is `state: "none"`.
@@ -33,6 +46,11 @@
 - feat: `update()` returns the service's 202 answer as a dict, `{"status": "held_for_review", "review_id", "item_id"}`, when the workspace holds note edits for review (`review.note_edits=review`) and the edit changes the content or memory type. Nothing was written and the note is unchanged until a person approves it. New `is_held_for_review(result)` (package root export) tests for it. With the setting unset every answer is unchanged (receipt or `None`).
 - feat: a 503 `review_setting_unavailable` raises the new `ReviewSettingUnavailableError` (a `SmartMemoryServerError`; `error_code`, `setting`, `status_code` 503); nothing was written, retry shortly. Exported from the package root.
 - test: `tests/test_note_edit_held_for_review.py`.
+
+## Unreleased - Read one review by id (REVIEW-SINGLE-READ-1, 2026-12-22)
+
+- feat: `get_conflict_review(review_id)` reads `GET /memory/reasoning/reviews/{review_id}` (contract `OUTREACH-MARIUS-HITL-SURFACE-1/review-queue-contract.json` version 4). A missing, hidden or foreign id raises `SmartMemoryNotFoundError`.
+- test: `tests/test_conflict_review_methods.py`.
 
 ## Unreleased - A failed audit export keeps the earlier export (BUG-LITE-CLI-UNINSTALL-SYNC-DECIDE-1)
 
