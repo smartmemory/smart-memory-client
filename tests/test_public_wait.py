@@ -518,21 +518,21 @@ GET_REFUSAL_ROWS = [
         [reply(500, text="boom"), FOUND],
         "stored",
         1,
-        "get('m-1') failed (SmartMemoryServerError: Request failed: 500 Error - Detail: boom)",
+        "get('m-1') failed (SmartMemoryServerError: Request failed: 500 - Detail: boom)",
     ),
     (
         "a 403 is refused",
         [reply(403, text="forbidden"), FOUND],
         "stored",
         1,
-        "get('m-1') failed (SmartMemoryPermissionError: Request failed: 403 Error - Detail: forbidden)",
+        "get('m-1') failed (SmartMemoryPermissionError: Request failed: 403 - Detail: forbidden)",
     ),
     (
         "a 400 is refused",
         [reply(400, text="bad id"), FOUND],
         "stored",
         1,
-        "get('m-1') failed (SmartMemoryValidationError: Request failed: 400 Error - Detail: bad id)",
+        "get('m-1') failed (SmartMemoryValidationError: Request failed: 400 - Detail: validation failed (400))",
     ),
     (
         "a transport failure is refused",
@@ -667,7 +667,7 @@ def test_a_search_failure_is_refused_not_read_as_not_listed(caplog):
         drive(observe_search(client, "q", "m-1"), wait="stored", deadline_s=1.0)
     assert transport.calls == 1
     assert warnings(caplog) == [
-        WARN_PREFIX + "search('q') failed (SmartMemoryServerError: boom)"
+        WARN_PREFIX + "search('q') failed (SmartMemoryServerError: Request failed: 500 - Detail: boom)"
     ]
 
 
