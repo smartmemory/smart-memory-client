@@ -200,6 +200,40 @@ def _body_error_code(detail: str) -> str | None:
     return inner if isinstance(inner, str) and inner else None
 
 
+#: The 5xx codes of ontology-review-contract.json. A 5xx with any other code, or none, came from a server in between
+#: or an older service, so it does not say whether a write was saved.
+_REVIEW_SERVER_CODES = frozenset(
+    {
+        "could_not_save",
+        "outcome_unknown",
+        "could_not_read",
+        "could_not_check",
+        "unsupported",
+    }
+)
+
+
+def _name_segment(name: Any) -> str:
+    """A type or pattern name as ONE path segment. A URL drops ``.`` and ``..``, encoded or not: refused unsent."""
+    if not isinstance(name, str) or name in ("", ".", ".."):
+        raise ValueError(f"Invalid name {name!r}: it cannot be sent in a path")
+    return quote(name, safe="")
+
+
+def _write_may_be_saved(exc: SmartMemoryClientError) -> bool:
+    """True when a failed write may have been saved: no answer, an unreadable success, or not the service's answer."""
+    if isinstance(exc, SmartMemoryTransportError) or exc.status_code == 408:
+        return True
+    if exc.status_code is None:  # answered, but the body could not be read
+        return isinstance(
+            exc.__cause__,
+            (json.JSONDecodeError, UnicodeDecodeError, httpx.DecodingError),
+        )
+    if exc.status_code < 500:
+        return False
+    return exc.code not in _REVIEW_SERVER_CODES or exc.code == "outcome_unknown"
+
+
 #: Fixed wording for the validation error types the service reports. Only these strings are ever printed for a 422;
 #: the body's msg, input, ctx and loc can echo what the caller submitted and are never printed.
 _VALIDATION_GUIDANCE = {
@@ -3926,7 +3960,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         Raises:
             SmartMemoryNotFoundError: if the type is not found (404).
         """
-        return self._request("GET", f"/memory/ontology/types/{type_id}")
+        return self._request("GET", f"/memory/ontology/types/{_name_segment(type_id)}")
 
     def get_ontology_relation(self, relation_id: str) -> Dict[str, Any]:
         """Resolve a single ontology relation type by its identity (ONTO-CRUD-1).
@@ -3985,7 +4019,9 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         Returns:
             Dict with ``items``.
         """
-        return self._request("GET", f"/memory/ontology/types/{type_id}/audit")
+        return self._request(
+            "GET", f"/memory/ontology/types/{_name_segment(type_id)}/audit"
+        )
 
     def get_ontology_relation_audit(self, relation_id: str) -> Dict[str, Any]:
         """Full append-only audit trail for one ontology relation (oldest-first) (ONTO-CRUD-1).
@@ -4061,7 +4097,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             body["on_violation"] = on_violation
         return self._request(
             "POST",
-            f"/memory/ontology/types/{from_id}/migrate-to/{to_id}",
+            f"/memory/ontology/types/{_name_segment(from_id)}/migrate-to/{_name_segment(to_id)}",
             json_body=body,
         )
 
@@ -4142,6 +4178,37 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
 
     # --- ONTO-HITL-CURATE-1 curation queue surface ---
 
+    def _review_request(self, method: str, endpoint: str, **kwargs: Any) -> Any:
+        """``_request`` for the Types & patterns routes (WEB-ONTOLOGY-REVIEW-PAGE-1), sent once.
+
+        A raised error carries the contract's ``code`` and ``decision`` (``None`` when there is none). A write that
+        may have been saved although it failed raises ``WriteOutcomeUnknown`` with the code ``outcome_unknown``: read
+        the current state before sending it again. Only ``could_not_save`` says that nothing changed.
+        """
+        try:
+            return self._request(method, endpoint, **kwargs)
+        except SmartMemoryClientError as e:
+            try:
+                body = json.loads(e.detail)
+            except (TypeError, ValueError):
+                body = None
+            if isinstance(body, dict):
+                code, decision = body.get("code"), body.get("decision")
+                e.code = code if isinstance(code, str) else None
+                e.decision = decision if isinstance(decision, dict) else None
+            if e.status_code == 401:
+                e.code = "not_signed_in"
+            if method == "GET" or not _write_may_be_saved(e):
+                raise
+            unknown = WriteOutcomeUnknown(
+                "We could not confirm whether this was saved. Reload to see the current state.",
+                status_code=e.status_code,
+                detail=e.detail,
+                retry_after_s=e.retry_after_s,
+            )
+            unknown.code = "outcome_unknown"
+            raise unknown from e
+
     def list_ontology_review_queue(
         self,
         tier: Optional[str] = None,
@@ -4174,7 +4241,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             params["source"] = source
         if cursor is not None:
             params["cursor"] = cursor
-        return self._request("GET", "/memory/ontology/queue", params=params)
+        return self._review_request("GET", "/memory/ontology/queue", params=params)
 
     def approve_ontology_type(
         self, type_id: str, expected_tier: Optional[str] = None
@@ -4182,7 +4249,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """Approve one ontology review type.
 
         Args:
-            type_id: Private-layer ontology type name.
+            type_id: The row's ``type_id``, or a name, web address or Wikidata id.
             expected_tier: Optional optimistic tier precondition (``working``/``proposed``).
 
         Returns:
@@ -4195,8 +4262,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         body: Dict[str, Any] = {}
         if expected_tier is not None:
             body["expected_tier"] = expected_tier
-        encoded_type_id = quote(type_id, safe="")
-        return self._request(
+        encoded_type_id = _name_segment(type_id)
+        return self._review_request(
             "POST",
             f"/memory/ontology/queue/{encoded_type_id}/approve",
             json_body=body,
@@ -4208,7 +4275,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """Reject one ontology review type.
 
         Args:
-            type_id: Private-layer ontology type name.
+            type_id: The row's ``type_id``, or a name, web address or Wikidata id.
             expected_tier: Optional optimistic tier precondition (``working``/``proposed``).
 
         Returns:
@@ -4221,8 +4288,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         body: Dict[str, Any] = {}
         if expected_tier is not None:
             body["expected_tier"] = expected_tier
-        encoded_type_id = quote(type_id, safe="")
-        return self._request(
+        encoded_type_id = _name_segment(type_id)
+        return self._review_request(
             "POST",
             f"/memory/ontology/queue/{encoded_type_id}/reject",
             json_body=body,
@@ -4234,7 +4301,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """Merge one ontology review type into another type.
 
         Args:
-            type_id: Private-layer ontology type name being reviewed.
+            type_id: The row's ``type_id``, or a name, web address or Wikidata id.
             into_id: Destination type identifier.
             expected_tier: Optional optimistic tier precondition (``working``/``proposed``).
 
@@ -4248,8 +4315,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         body: Dict[str, Any] = {"into_id": into_id}
         if expected_tier is not None:
             body["expected_tier"] = expected_tier
-        encoded_type_id = quote(type_id, safe="")
-        return self._request(
+        encoded_type_id = _name_segment(type_id)
+        return self._review_request(
             "POST",
             f"/memory/ontology/queue/{encoded_type_id}/merge",
             json_body=body,
@@ -4261,7 +4328,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """Edit and promote one ontology review type.
 
         Args:
-            type_id: Private-layer ontology type name being reviewed.
+            type_id: The row's ``type_id``, or a name, web address or Wikidata id.
             edits: Edit payload accepted by the service.
             expected_tier: Optional optimistic tier precondition (``working``/``proposed``).
 
@@ -4275,8 +4342,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         body: Dict[str, Any] = {"edits": edits}
         if expected_tier is not None:
             body["expected_tier"] = expected_tier
-        encoded_type_id = quote(type_id, safe="")
-        return self._request(
+        encoded_type_id = _name_segment(type_id)
+        return self._review_request(
             "POST",
             f"/memory/ontology/queue/{encoded_type_id}/edit-promote",
             json_body=body,
@@ -4288,7 +4355,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         """Assign or clear the reviewer for one ontology review type.
 
         Args:
-            type_id: Private-layer ontology type name being reviewed.
+            type_id: The row's ``type_id``, or a name, web address or Wikidata id.
             assignee: Reviewer identifier, or ``None`` to clear assignment.
 
         Returns:
@@ -4297,8 +4364,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         Raises:
             SmartMemoryNotFoundError: if the type is not found or is cross-tenant (404).
         """
-        encoded_type_id = quote(type_id, safe="")
-        return self._request(
+        encoded_type_id = _name_segment(type_id)
+        return self._review_request(
             "POST",
             f"/memory/ontology/queue/{encoded_type_id}/assign",
             json_body={"assignee": assignee},
@@ -4315,7 +4382,7 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
 
         Args:
             action: Bulk action (``approve``/``reject``/``merge``/``edit_promote``/``assign``).
-            ids: Private-layer ontology type names to process.
+            ids: ``type_id`` values, or names, web addresses or Wikidata ids.
             params: Action-specific params (``into_id``, ``edits``, or ``assignee``).
             expected_tier: Optional optimistic tier precondition (``working``/``proposed``).
 
@@ -4325,7 +4392,162 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
         body: Dict[str, Any] = {"action": action, "ids": ids, "params": params or {}}
         if expected_tier is not None:
             body["expected_tier"] = expected_tier
-        return self._request("POST", "/memory/ontology/queue/bulk", json_body=body)
+        return self._review_request(
+            "POST", "/memory/ontology/queue/bulk", json_body=body
+        )
+
+    # --- WEB-ONTOLOGY-REVIEW-PAGE-1: decisions, notes and patterns ---
+
+    def undo_ontology_decision(self, type_id: str, decision_id: str) -> Dict[str, Any]:
+        """Take back one decision. The type waits for review again with the tier it had before.
+
+        Args:
+            type_id: The row's ``type_id``, or a name, web address or Wikidata id.
+            decision_id: The ``id`` of the decision the person saw.
+
+        Returns:
+            Dict with ``ok`` and ``decision`` (the new undo entry).
+
+        Raises:
+            SmartMemoryNotFoundError: no such type, or no such decision on it (404).
+            SmartMemoryValidationError: 409, nothing changed. ``code`` says why (``already_undone``,
+                ``decided_meanwhile``, ``merged_away``, ``not_undoable``, ``changed_meanwhile``, ``ambiguous_name``).
+            WriteOutcomeUnknown: it may have been saved. Read the current state first.
+        """
+        return self._review_request(
+            "POST",
+            f"/memory/ontology/queue/{_name_segment(type_id)}/undo",
+            json_body={"decision_id": decision_id},
+        )
+
+    def list_reviewed_types(
+        self, limit: int = 50, cursor: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Types whose latest decision by a person still holds, newest decision first.
+
+        Args:
+            limit: Page size, 1 to 100.
+            cursor: ``next_cursor`` of the page before.
+
+        Returns:
+            Dict with ``items`` (``type_id``, ``name``, ``tier``, ``decision``) and ``next_cursor``.
+        """
+        params: Dict[str, Any] = {"limit": limit}
+        if cursor is not None:
+            params["cursor"] = cursor
+        return self._review_request("GET", "/memory/ontology/reviewed", params=params)
+
+    def get_ontology_decisions(self, type_id: str) -> Dict[str, Any]:
+        """Every decision people took on one type, undone ones included, oldest first.
+
+        Args:
+            type_id: The row's ``type_id``, or a name, web address or Wikidata id.
+
+        Returns:
+            Dict with ``items``.
+        """
+        return self._review_request(
+            "GET", "/memory/ontology/queue/history", params={"type_id": type_id}
+        )
+
+    def get_type_notes(self, type_id: str) -> Dict[str, Any]:
+        """The newest notes behind a type that the caller may read, at most 20.
+
+        Args:
+            type_id: The row's ``type_id``, or a name, web address or Wikidata id.
+
+        Returns:
+            Dict with ``notes`` (``id``, ``text``, ``cut``, ``date``) and ``more`` (the caller can read more).
+        """
+        return self._review_request(
+            "GET", "/memory/ontology/queue/notes", params={"type_id": type_id}
+        )
+
+    def get_pattern_notes(self, name: str, entity_type: str) -> Dict[str, Any]:
+        """The newest notes behind a pattern that the caller may read. Always empty for a shared pattern.
+
+        Returns:
+            Dict with ``notes`` and ``more``, as ``get_type_notes``.
+        """
+        return self._review_request(
+            "GET",
+            "/memory/ontology/patterns/notes",
+            params={"name": name, "entity_type": entity_type},
+        )
+
+    def list_ontology_patterns(self) -> Dict[str, Any]:
+        """List entity patterns with confidence and stats. Returns ``patterns`` and ``stats``."""
+        return self._review_request("GET", "/memory/ontology/patterns")
+
+    def list_review_patterns(self) -> Dict[str, Any]:
+        """Patterns as the Types & patterns page shows them, by name, without confidence or stats.
+
+        Returns:
+            Dict with ``patterns`` (``name``, ``entity_type``, ``origin``: ``shared``/``person``/``learned``).
+        """
+        return self._review_request("GET", "/memory/ontology/patterns/review")
+
+    def add_ontology_pattern(
+        self,
+        name: str,
+        entity_type: str,
+        confidence: float = 0.9,
+        is_global: bool = False,
+    ) -> Dict[str, Any]:
+        """Add an entity pattern. A pair that is listed already is refused (409 ``pattern_exists``).
+
+        Returns:
+            Dict with ``status``, ``name`` and ``entity_type``.
+        """
+        return self._review_request(
+            "POST",
+            "/memory/ontology/patterns",
+            json_body={
+                "name": name,
+                "entity_type": entity_type,
+                "confidence": confidence,
+                "is_global": is_global,
+            },
+        )
+
+    def update_ontology_pattern(
+        self,
+        name: str,
+        entity_type: str,
+        new_name: Optional[str] = None,
+        new_entity_type: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Change the word or the type of a pattern in one step. It becomes a pattern added by a person.
+
+        Args:
+            name: The word now.
+            entity_type: The type now.
+            new_name: The new word. Give at least one of the two.
+            new_entity_type: The new type.
+
+        Returns:
+            Dict with ``status`` and ``pattern``.
+        """
+        body: Dict[str, Any] = {"name": name, "entity_type": entity_type}
+        if new_name is not None:
+            body["new_name"] = new_name
+        if new_entity_type is not None:
+            body["new_entity_type"] = new_entity_type
+        return self._review_request(
+            "PATCH", "/memory/ontology/patterns", json_body=body
+        )
+
+    def delete_ontology_pattern(self, name: str, entity_type: str) -> Dict[str, Any]:
+        """Delete an entity pattern. A shared one is refused (403 ``shared_pattern``).
+
+        Returns:
+            Dict with ``status`` and ``name``.
+        """
+        return self._review_request(
+            "DELETE",
+            f"/memory/ontology/patterns/{_name_segment(name)}",
+            params={"entity_type": entity_type},
+        )
 
     # ============================================================================
     # Pipeline

@@ -44,6 +44,11 @@ class SmartMemoryClientError(Exception):
         self.idempotency_key: Optional[str] = None
         self.attempts: Optional[int] = None
 
+    #: Set by the Types & patterns methods (WEB-ONTOLOGY-REVIEW-PAGE-1): the contract's error ``code``, and the
+    #: ``decision`` that stands now for ``already_undone``, ``decided_meanwhile`` and ``merged_away``.
+    code: str | None = None
+    decision: Dict[str, Any] | None = None
+
     #: Server ``error`` code of the response (``routing_prefs_human_only``,
     #: ``insufficient_team_permissions``, ...), set by the routing methods
     #: (WS-ROUTING-2b); ``None`` when the body carried none.
@@ -86,7 +91,10 @@ class SmartMemoryTransportError(SmartMemoryClientError):
 
 
 class WriteOutcomeUnknown(SmartMemoryClientError):
-    """An add may have committed. Check search/list before deliberately retrying."""
+    """A write may have committed. Read the current state before deliberately retrying.
+
+    ``code`` is ``"outcome_unknown"`` when a Types & patterns method raised it.
+    """
 
     code = "write_outcome_unknown"
 
