@@ -1,3 +1,12 @@
+## Unreleased - Review of types and patterns: undo, decisions and notes (SDK-ONTOLOGY-REVIEW-1, 2026-12-25)
+
+- feat: `SmartMemoryClient` has `undo_ontology_decision`, `list_reviewed_types`, `get_ontology_decisions`, `get_type_notes`, `get_pattern_notes`, `list_ontology_patterns`, `list_review_patterns`, `add_ontology_pattern`, `update_ontology_pattern` and `delete_ontology_pattern`.
+- feat: errors of the review queue and pattern methods carry `code` and `decision` (the decision that stands now, else `None`).
+- change: a write of the review queue methods whose answer was lost now raises `WriteOutcomeUnknown` with the code `outcome_unknown`. Before, it raised `SmartMemoryTransportError` or `SmartMemoryServerError`, so code that catches those for these methods must catch `WriteOutcomeUnknown` too. It is sent once and never repeated by the client. Only `could_not_save` says that nothing changed.
+- fix: a type or pattern name is sent as one encoded path segment, also in `get_ontology_type`, `get_ontology_type_audit` and `migrate_ontology_type_instances`. A name that is empty, `.` or `..` raises `ValueError` before a request, because a URL drops it and would reach another route.
+- Needs a service that carries the review contract (`ontology-review-contract.json`, WEB-ONTOLOGY-REVIEW-PAGE-1).
+- test: `tests/test_ontology_curate_methods.py`.
+
 ## Unreleased - What changed in the rules between two dates (DECISION-COMPARE-DATES-1, 2026-12-24)
 
 - feat: `SmartMemoryClient.compare_decision_dates(start, end, *, site=None)` reads `GET /memory/decisions/compare`: the rules added, replaced, retracted, restored or ended between two dates, with the old and new text, when each took effect and who recorded it, plus `counts` (with `unchanged`) and `undated`. A bare day is the end of that day, UTC. 400 `invalid_date`, `reversed_dates` and `invalid_site` raise `SmartMemoryValidationError` with `error_code`.
