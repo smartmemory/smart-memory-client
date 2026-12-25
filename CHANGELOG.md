@@ -3,6 +3,14 @@
 - docs: `SmartMemoryClient.update` says that `None`, `""` and `{}` in `metadata` or `properties` remove the field, that `[]` is a value, and that a field which may not be emptied raises `SmartMemoryValidationError` (422 `field_not_clearable`). The client already sent the values as given. No code change.
 - Needs a service that carries BUG-PATCH-CLEAR-FIELD-DROPPED-1.
 - test: `tests/test_update_empty_values.py`.
+## Unreleased - Review of types and patterns: undo, decisions and notes (SDK-ONTOLOGY-REVIEW-1, 2026-12-25)
+
+- feat: `SmartMemoryClient` has `undo_ontology_decision`, `list_reviewed_types`, `get_ontology_decisions`, `get_type_notes`, `get_pattern_notes`, `list_ontology_patterns`, `list_review_patterns`, `add_ontology_pattern`, `update_ontology_pattern` and `delete_ontology_pattern`.
+- feat: errors of the review queue and pattern methods carry `code` and `decision` (the decision that stands now, else `None`).
+- change: a write of the review queue methods whose answer was lost now raises `WriteOutcomeUnknown` with the code `outcome_unknown`. Before, it raised `SmartMemoryTransportError` or `SmartMemoryServerError`, so code that catches those for these methods must catch `WriteOutcomeUnknown` too. It is sent once and never repeated by the client. Only `could_not_save` says that nothing changed.
+- fix: a type or pattern name is sent as one encoded path segment, also in `get_ontology_type`, `get_ontology_type_audit` and `migrate_ontology_type_instances`. A name that is empty, `.` or `..` raises `ValueError` before a request, because a URL drops it and would reach another route.
+- Needs a service that carries the review contract (`ontology-review-contract.json`, WEB-ONTOLOGY-REVIEW-PAGE-1).
+- test: `tests/test_ontology_curate_methods.py`.
 
 ## Unreleased - What changed in the rules between two dates (DECISION-COMPARE-DATES-1, 2026-12-24)
 
