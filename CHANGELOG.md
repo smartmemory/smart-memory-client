@@ -1,3 +1,8 @@
+## Unreleased - What an empty value does in an update (BUG-PATCH-CLEAR-FIELD-DROPPED-1, 2026-12-25)
+
+- docs: `SmartMemoryClient.update` says that `None`, `""` and `{}` in `metadata` or `properties` remove the field, that `[]` is a value, and that a field which may not be emptied raises `SmartMemoryValidationError` (422 `field_not_clearable`). The client already sent the values as given. No code change.
+- Needs a service that carries BUG-PATCH-CLEAR-FIELD-DROPPED-1.
+- test: `tests/test_update_empty_values.py`.
 ## Unreleased - Review of types and patterns: undo, decisions and notes (SDK-ONTOLOGY-REVIEW-1, 2026-12-25)
 
 - feat: `SmartMemoryClient` has `undo_ontology_decision`, `list_reviewed_types`, `get_ontology_decisions`, `get_type_notes`, `get_pattern_notes`, `list_ontology_patterns`, `list_review_patterns`, `add_ontology_pattern`, `update_ontology_pattern` and `delete_ontology_pattern`.
