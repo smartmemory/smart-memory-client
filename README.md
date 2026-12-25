@@ -234,6 +234,9 @@ client.update("item_123", metadata={"updated": True})
 
 # Update both
 client.update("item_123", content="New content", metadata={"version": 2})
+
+# Remove a field: None, "" and {} all empty it. A field left out stays.
+client.update("item_123", metadata={"collection": None})
 ```
 
 #### Delete Memory

@@ -2088,6 +2088,8 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             metadata: Convenience — deep-merged with existing metadata
             properties: Advanced — direct node-property dict. Takes precedence
                 over content/metadata when provided.
+                In ``metadata`` and ``properties`` an empty value (``None``, ``""``, ``{}``) removes the
+                field. ``[]`` is a value. A field left out stays.
             write_mode: "merge" (default) or "replace"
             expected_revision: The item revision this edit was made against (G131). The service answers
                 409 when the item moved on; nothing is retried and no new key is minted, keep your draft.
@@ -2106,7 +2108,9 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
                 ``SaveConflictError``, so also ``SmartMemoryValidationError``).
             SmartMemoryNotFoundError: 404 — no item with that ID.
             SmartMemoryPermissionError: 401/403 — caller cannot modify it.
-            SmartMemoryValidationError: 400/422 — body rejected.
+            SmartMemoryValidationError: 400/422 — body rejected. 422 ``field_not_clearable`` names a field that may
+                not be emptied (the text, the type, ownership, dates the product sets, most fields of a decision).
+                Nothing was changed.
             ReviewSettingUnavailableError: 503 ``review_setting_unavailable`` (a ``SmartMemoryServerError``);
                 the review setting could not be read, nothing was written.
             SmartMemoryServerError: 5xx — server failure.
