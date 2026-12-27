@@ -3740,10 +3740,14 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
 
     # --- PACKS-RULES-SURFACES-1 the rules of the installed packs (404 ``switch_off`` while the switch is off) ---
 
-    def _pack_rules_request(self, method: str, path: str, **kwargs: Any) -> Dict[str, Any]:
+    def _pack_rules_request(
+        self, method: str, path: str, **kwargs: Any
+    ) -> Dict[str, Any]:
         """``_request`` whose error carries the contract's ``code`` (else ``None``) and ``reasons`` (else empty)."""
         try:
-            return self._request(method, f"/memory/ontology/packs/rules/{path}", **kwargs)
+            return self._request(
+                method, f"/memory/ontology/packs/rules/{path}", **kwargs
+            )
         except SmartMemoryClientError as e:
             wire = _conflict_wire(e)
             e.code = wire.get("code")
@@ -3807,7 +3811,9 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             body["rollback_to"] = rollback_to
         return self._pack_rules_request("POST", "activate", json_body=body)
 
-    def list_pack_rule_findings(self, after: Optional[str] = None, limit: int = 50) -> Dict[str, Any]:
+    def list_pack_rule_findings(
+        self, after: Optional[str] = None, limit: int = 50
+    ) -> Dict[str, Any]:
         """A page of the open findings you may see, with the state of the check (PACKS-RULES-SURFACES-1).
 
         An empty ``findings`` alone does not say that the records keep the rules. Read it with ``check``: when it was

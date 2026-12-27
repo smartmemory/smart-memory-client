@@ -32,8 +32,12 @@ def ask(monkeypatch):
         seen = []
 
         def request(_self, method, url, **kwargs):
-            seen.append((method, url[len(BASE) :], kwargs.get("json"), kwargs.get("params")))
-            return httpx.Response(status, json=body or {}, request=httpx.Request(method, url))
+            seen.append(
+                (method, url[len(BASE) :], kwargs.get("json"), kwargs.get("params"))
+            )
+            return httpx.Response(
+                status, json=body or {}, request=httpx.Request(method, url)
+            )
 
         monkeypatch.setattr(httpx.Client, "request", request)
         client = SmartMemoryClient(base_url=BASE, api_key="k", workspace_id="ws-acme")
@@ -62,7 +66,10 @@ def ask(monkeypatch):
 def test_what_is_sent_and_the_answer_unchanged(ask, call, made):
     method, name, body, params = made
     answer = {"findings": [], "next": None, "check": {"checked": "not checked yet"}}
-    assert ask(call, body=answer) == (answer, (method, f"/memory/ontology/packs/rules/{name}", body, params))
+    assert ask(call, body=answer) == (
+        answer,
+        (method, f"/memory/ontology/packs/rules/{name}", body, params),
+    )
 
 
 @pytest.mark.parametrize("call", CALLS)
@@ -76,10 +83,18 @@ def test_a_refusal_is_a_typed_error_with_code_and_reasons(ask, call):
     ):
         with pytest.raises(kind) as told:
             ask(call, status, {"detail": {"code": code, "reasons": ["why"]}})
-        assert (told.value.status_code, told.value.code, told.value.reasons) == (status, code, ["why"])
+        assert (told.value.status_code, told.value.code, told.value.reasons) == (
+            status,
+            code,
+            ["why"],
+        )
 
 
 def test_an_error_without_a_code_says_so(ask):
     with pytest.raises(SmartMemoryPermissionError) as told:
-        ask(CALLS[0], 403, {"detail": "Access denied: insufficient workspace permissions"})
+        ask(
+            CALLS[0],
+            403,
+            {"detail": "Access denied: insufficient workspace permissions"},
+        )
     assert told.value.code is None and told.value.reasons == []
