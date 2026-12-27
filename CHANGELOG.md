@@ -1,3 +1,10 @@
+## Unreleased - The rules of the installed packs: preview, activate, findings, state of the check (PACKS-RULES-SURFACES-1, 2026-12-28)
+
+- feat: `SmartMemoryClient` has `preview_pack_rules`, `activate_pack_rules`, `list_pack_rule_findings` and `get_pack_rules_check`. A finding is listed only for a person who can read every record it leans on, and the page does not tell that one was left out.
+- feat: an error of these methods carries `code` and `reasons`. A failure is never an empty page.
+- Needs a service that carries PACKS-RULES-SURFACES-1 with the `packs_rules` switch on. Everywhere else they give a 404 with the code `switch_off`.
+- test: `tests/test_pack_rules.py`.
+
 ## Unreleased - What an empty value does in an update (BUG-PATCH-CLEAR-FIELD-DROPPED-1, 2026-12-25)
 
 - docs: `SmartMemoryClient.update` says that `None`, `""` and `{}` in `metadata` or `properties` remove the field, that `[]` is a value, and that a field which may not be emptied raises `SmartMemoryValidationError` (422 `field_not_clearable`). The client already sent the values as given. No code change.

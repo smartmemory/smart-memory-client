@@ -85,6 +85,7 @@ from smartmemory_client.errors import (  # noqa: F401  (re-exported: the classes
     SmartMemoryTransportError,
     SmartMemoryValidationError,
     StageChainError,
+    _conflict_wire,
 )
 
 logger = logging.getLogger(__name__)
@@ -3736,6 +3737,116 @@ class SmartMemoryClient(WorkflowsMixin, AuditLogMixin):
             SmartMemoryNotFoundError: the route is switched off on this service (404).
         """
         return self._request("GET", "/memory/ontology/packs")
+
+    # --- PACKS-RULES-SURFACES-1 the rules of the installed packs (404 ``switch_off`` while the switch is off) ---
+
+    def _pack_rules_request(
+        self, method: str, path: str, **kwargs: Any
+    ) -> Dict[str, Any]:
+        """``_request`` whose error carries the contract's ``code`` (else ``None``) and ``reasons`` (else empty)."""
+        try:
+            return self._request(
+                method, f"/memory/ontology/packs/rules/{path}", **kwargs
+            )
+        except SmartMemoryClientError as e:
+            wire = _conflict_wire(e)
+            e.code = wire.get("code")
+            e.reasons = list(wire.get("reasons") or [])
+            raise
+
+    def preview_pack_rules(
+        self, policy: Optional[Dict[str, Any]] = None, rollback_to: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """What activating the rules of the installed packs would do. Writes nothing (PACKS-RULES-SURFACES-1).
+
+        Contract: ``smart-memory-docs/docs/features/PACKS-RULES-1/rules-contract.json``. For an administrator of the
+        organization only.
+
+        Args:
+            policy: A draft of what the workspace would state in its ``packs.policy`` setting. It is stored nowhere.
+                ``None`` previews the settings as they are, ``{}`` a workspace that states nothing.
+            rollback_to: The ``policy_revision`` of an earlier activation. Never together with ``policy``.
+
+        Returns:
+            Dict with ``preview_id``, ``rules`` and ``problems``, among others (contract ``preview``).
+
+        Raises:
+            SmartMemoryPermissionError: 403 ``not_permitted``.
+            SmartMemoryValidationError: 400 ``policy_choice_not_permitted``, or a bad body (422).
+            SmartMemoryNotFoundError: 404 ``switch_off``.
+            SmartMemoryServerError: 503, the rules or the settings could not be read.
+            Each carries ``code`` and ``reasons``.
+        """
+        body: Dict[str, Any] = {}
+        if policy is not None:
+            body["policy"] = policy
+        if rollback_to is not None:
+            body["rollback_to"] = rollback_to
+        return self._pack_rules_request("POST", "preview", json_body=body)
+
+    def activate_pack_rules(
+        self, preview_id: str, operation_id: str, rollback_to: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Put previewed rules to use, or go back to an earlier policy (PACKS-RULES-SURFACES-1).
+
+        Records are then reported on. No save is refused and no record is changed by it. A draft that was previewed is
+        first saved as the workspace's ``packs.policy`` setting. For an administrator of the organization only.
+
+        Args:
+            preview_id: The ``preview_id`` of the preview the person looked at.
+            operation_id: An id you choose. After an answer that was lost, send the same one again: the activation is
+                made once and the answer is the same.
+            rollback_to: The ``policy_revision`` of an earlier activation, as in its preview.
+
+        Returns:
+            The activation (contract ``pin``), with ``pin_id`` and ``policy_revision``.
+
+        Raises:
+            SmartMemoryValidationError: 409 ``activation_stale`` (something changed since the preview: preview again) and
+                the other refusals of the contract.
+            SmartMemoryPermissionError, SmartMemoryNotFoundError, SmartMemoryServerError: as ``preview_pack_rules``.
+        """
+        body: Dict[str, Any] = {"operation_id": operation_id, "preview_id": preview_id}
+        if rollback_to is not None:
+            body["rollback_to"] = rollback_to
+        return self._pack_rules_request("POST", "activate", json_body=body)
+
+    def list_pack_rule_findings(
+        self, after: Optional[str] = None, limit: int = 50
+    ) -> Dict[str, Any]:
+        """A page of the open findings you may see, with the state of the check (PACKS-RULES-SURFACES-1).
+
+        An empty ``findings`` alone does not say that the records keep the rules. Read it with ``check``: when it was
+        last complete, whether it was at all, and what it does not judge. The page never says that a finding was left out.
+
+        Args:
+            after: ``next`` of the page before.
+            limit: Page size, 1 to 100.
+
+        Returns:
+            Dict with ``findings``, ``next`` (``None`` after the last page) and ``check`` (as ``get_pack_rules_check``).
+
+        Raises:
+            As ``get_pack_rules_check``. A failure is never an empty page.
+        """
+        params: Dict[str, Any] = {"limit": limit}
+        if after is not None:
+            params["after"] = after
+        return self._pack_rules_request("GET", "findings", params=params)
+
+    def get_pack_rules_check(self) -> Dict[str, Any]:
+        """The state of the check of the rules in use (PACKS-RULES-SURFACES-1).
+
+        Returns:
+            Dict with ``activated``, ``checked``, ``last_complete_at``, ``last_was_complete``, ``incomplete``, ``waiting``,
+            ``running`` and ``not_judged``, among others. ``operator`` (totals and causes) is ``None`` unless you are an
+            administrator of the organization.
+
+        Raises:
+            SmartMemoryNotFoundError: 404 ``switch_off``.
+            SmartMemoryServerError: 503 ``rules_unavailable``. Each carries ``code`` and ``reasons``.
+        """
+        return self._pack_rules_request("GET", "check")
 
     # --- ONTO-CRUD-1 read / audit / migration surface ---
 
