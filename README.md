@@ -31,6 +31,31 @@ cd smart-memory-client
 pip install -e ".[dev]"
 ```
 
+## Memory for agent frameworks
+
+Notes about each user for LangGraph, LangChain agents, LlamaIndex and the Claude Agent SDK, kept apart per person, in SmartMemory Lite on your machine or in the hosted service.
+
+They need a release newer than 2.0.11. With 2.0.11 or older, `pip` installs the client without the extra and only warns.
+
+```bash
+pip install "smartmemory-client[langgraph]"      # LangChain agents also need: pip install langchain
+pip install "smartmemory-client[llama-index]"
+pip install "smartmemory-client[claude-agent]"
+```
+
+For Lite add the `lite` extra, or install `smartmemory`, then run `smartmemory-core install-models` once. Lite does not have this package's MIT licence.
+
+```python
+from smartmemory_client.integrations import Memories
+
+memories = Memories.lite("./data")          # or Memories.hosted(workspace_for=...)
+notes = memories.for_user("alice")
+notes.put("home", "I live in Lisbon.")
+print(notes.search("Where do I live?")[0].text)
+```
+
+Hosted memory needs one workspace per person, which your app creates. Forgetting a note does not reach the framework's own chat history. The [framework adapters guide](https://docs.smartmemory.ai/smartmemory/guides/framework-adapters/) has each framework's setup and the limits.
+
 ## Quick Start
 
 By default the client talks to the hosted service (`https://api.smartmemory.ai`). If you self-host, pass `base_url="http://your-host:9001"` or set `SMARTMEMORY_CLIENT_HOST` (and optionally `SMARTMEMORY_SERVER_PORT`) and leave `base_url` out.
