@@ -34,7 +34,7 @@ from smartmemory_client.integrations import (
     ToolSpec,
 )
 from smartmemory_client.integrations._chat import Said, keep_chat
-from smartmemory_client.integrations._tools import NO_MATCH
+from smartmemory_client.integrations._tools import NOTHING_SAVED, empty_answer
 
 __all__ = ["SmartMemoryBlock", "memory_tools"]
 
@@ -97,14 +97,15 @@ class SmartMemoryBlock(BaseMemoryBlock[str]):
             )
 
     def _recall(self, question: str) -> str:
-        """The block's text. Empty only when nothing was asked or nothing is saved."""
+        """The block's text. Empty only when nothing was asked or the person has no note in any space."""
         if not question:
             # Nothing to search for, but a memory that cannot be reached must still be an error.
             self._notes.get(_NO_QUESTION_KEY)
             return ""
         found = self._notes.search(question, limit=self.recall_limit, exact=True)
         if not found:
-            return NO_MATCH if self._notes.list(exact=True, limit=1) else ""
+            answer = empty_answer(self._notes, ())
+            return "" if answer == NOTHING_SAVED else answer
         return "\n".join(
             [_HEADER, *(f"- {note.text} (id: {note.key})" for note in found)]
         )

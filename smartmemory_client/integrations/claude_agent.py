@@ -27,6 +27,7 @@ from smartmemory_client.integrations._notes import Notes
 from smartmemory_client.integrations._tools import (
     FORGET,
     NO_MATCH,
+    NOTES_ELSEWHERE,
     NOTHING_SAVED,
     RECALL,
     REMEMBER,
@@ -135,7 +136,7 @@ def recall_hook(
 def _recall(tools: MemoryTools, query: str) -> ToolResult:
     """Recall, with found notes marked as something the person saved."""
     result = tools.recall(query)
-    if result.is_error or result.text in (NOTHING_SAVED, NO_MATCH):
+    if result.is_error or result.text in (NOTHING_SAVED, NOTES_ELSEWHERE, NO_MATCH):
         return result
     return ToolResult(f"{SAVED_BY_THE_PERSON}\n{result.text}")
 

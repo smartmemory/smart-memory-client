@@ -21,6 +21,10 @@ NO_MATCH = (
     "No saved note matched this question well enough. There are saved notes, so other words may find one. "
     "Do not say that nothing is saved."
 )
+NOTES_ELSEWHERE = (
+    "Nothing is saved here, but this person has notes kept by another part of the app, so do not say that nothing "
+    "is known about them."
+)
 
 
 @dataclass(frozen=True)
@@ -104,8 +108,7 @@ class MemoryTools:
                 query, limit=self._recall_limit, space=self._space, exact=True
             )
             if not found:
-                saved = self._notes.list(space=self._space, exact=True, limit=1)
-                return ToolResult(NO_MATCH if saved else NOTHING_SAVED)
+                return ToolResult(empty_answer(self._notes, self._space))
         except MemoriesError as error:
             return _failed(
                 "recall",
@@ -127,6 +130,18 @@ class MemoryTools:
                 "There is no note with this id, so nothing was deleted. Use recall to find the id."
             )
         return ToolResult("The note is deleted.", note_id=note_id)
+
+
+def empty_answer(notes: Notes, space: tuple[str, ...]) -> str:
+    """What to say when a search in ``space`` found nothing. It shows no text and no key of any note.
+
+    One listing of all the person's notes answers it: a listing of one space reads them all anyway. A listing that
+    fails raises, so it is never told as nothing saved.
+    """
+    saved = notes.list()
+    if any(note.space == space for note in saved):
+        return NO_MATCH
+    return NOTES_ELSEWHERE if saved else NOTHING_SAVED
 
 
 def _failed(tool: str, lost: str, error: MemoriesError) -> ToolResult:
