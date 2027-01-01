@@ -164,6 +164,13 @@ def test_two_people_on_one_workspace_in_one_process(service) -> None:
     assert len(service.items) == 1
 
 
+def test_a_workspace_with_notes_of_somebody_else_is_refused_before_a_save(memories, service) -> None:
+    service.put("ws-a", ex.KYOTO, sm_adapter="1", sm_adapter_owner="bob", sm_adapter_key="k")
+    with pytest.raises(SharedWorkspaceError):
+        memories.for_user("alice").put("home", ex.LISBON)
+    assert [item["content"] for item in service.items.values()] == [ex.KYOTO]
+
+
 def test_a_note_of_somebody_else_that_arrives_later_is_an_error(memories, service) -> None:
     alice = memories.for_user("alice")
     alice.put("home", ex.LISBON)

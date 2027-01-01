@@ -3,9 +3,11 @@
 Lite runs in a temporary folder and is skipped when the ``lite`` extra is not installed. Hosted runs only when asked
 for, on a service of this computer, in workspaces made for the run and removed by id afterwards:
 
-    SMARTMEMORY_ADAPTER_HOSTED=http://localhost:9001 SMARTMEMORY_ADAPTER_KEY=... pytest tests/adapters
+    SMARTMEMORY_ADAPTER_HOSTED=http://localhost:9001 SMARTMEMORY_ADAPTER_KEY=... SMARTMEMORY_ADAPTER_TOKEN=... \
+        pytest tests/adapters
 
-The key needs read:memories, write:memories, delete:memories, write:teams and delete:teams.
+The key needs read:memories, write:memories and delete:memories. The token is a session of the same person. It makes
+and removes the workspaces, because an API key may not remove one.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from smartmemory_client import SmartMemoryClient
 from tests.adapters.expectations import ALICE, BOB, Target
 
 HOSTED, HOSTED_KEY = "SMARTMEMORY_ADAPTER_HOSTED", "SMARTMEMORY_ADAPTER_KEY"
+HOSTED_TOKEN = "SMARTMEMORY_ADAPTER_TOKEN"
 
 
 @pytest.fixture(autouse=True)
@@ -49,13 +52,13 @@ def lite(tmp_path) -> Target:
 @pytest.fixture
 def new_workspace(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[], str]]:
     """Makes workspaces on the local service, and removes each one by id at the end."""
-    base_url, key = os.getenv(HOSTED), os.getenv(HOSTED_KEY)
-    if not base_url or not key:
-        pytest.skip(f"hosted runs only with {HOSTED} and {HOSTED_KEY}")
+    base_url, key, token = (os.getenv(name) for name in (HOSTED, HOSTED_KEY, HOSTED_TOKEN))
+    if not base_url or not key or not token:
+        pytest.skip(f"hosted runs only with {HOSTED}, {HOSTED_KEY} and {HOSTED_TOKEN}")
     if urlsplit(base_url).hostname not in ("localhost", "127.0.0.1"):
         pytest.fail("the hosted run is for a service on this computer only")
     monkeypatch.setenv("SMARTMEMORY_API_KEY", key)
-    client, made = SmartMemoryClient(base_url=base_url, token=key), []
+    client, made = SmartMemoryClient(base_url=base_url, token=token), []
 
     def make() -> str:
         made.append(client.create_workspace(f"adapter test {uuid.uuid4().hex[:8]}")["workspace_id"])

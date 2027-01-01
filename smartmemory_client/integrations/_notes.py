@@ -286,7 +286,6 @@ class Notes:
                 return work(_OwnPlace(place, self._owner))
         except Exception as error:
             problem: MemoriesError = explain(action, error)
-        problem.__context__ = None
         raise problem
 
 
