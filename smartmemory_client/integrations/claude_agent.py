@@ -12,7 +12,6 @@ The person is bound when the server and the hook are made: no tool has a user ar
 
 from __future__ import annotations
 
-import dataclasses
 import functools
 import logging
 from collections.abc import Callable
@@ -49,23 +48,6 @@ NOT_REACHED = (
     "If the answer could depend on them, tell the user that saved notes could not be read."
 )
 
-# The hook searches with the words of the prompt, such as "Where do I live?". A note the model words as "The user lives
-# in Lisbon." shares no word with it and can score too low to be found, so this adapter asks for the person's own words.
-_OWN_WORDS = (
-    "The fact as one full sentence in the user's own words, in the first person and present tense where it fits, "
-    'for example "I live in Lisbon." Never "The user lives in Lisbon."'
-)
-_REMEMBER = dataclasses.replace(
-    REMEMBER,
-    parameters={
-        **REMEMBER.parameters,
-        "properties": {
-            **REMEMBER.parameters["properties"],
-            "text": {"type": "string", "description": _OWN_WORDS},
-        },
-    },
-)
-
 # The hook gives up on its own first. Claude Code drops a hook that passes its matcher's time limit, and then the turn
 # would go on as if there were no notes.
 _RECALL_SECONDS = 30.0
@@ -78,7 +60,7 @@ def memory_server(notes: Notes) -> McpSdkServerConfig:
     return create_sdk_mcp_server(
         "memory",
         tools=[
-            _sdk_tool(_REMEMBER, tools.remember),
+            _sdk_tool(REMEMBER, tools.remember),
             _sdk_tool(RECALL, functools.partial(_recall, tools)),
             _sdk_tool(FORGET, tools.forget),
         ],

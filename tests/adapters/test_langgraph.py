@@ -42,7 +42,7 @@ from smartmemory_client.integrations import (
     NoPersonError,
     SharedWorkspaceError,
 )
-from smartmemory_client.integrations._tools import NO_MATCH, NOTHING_SAVED
+from smartmemory_client.integrations._tools import FORGET, NO_MATCH, NOTHING_SAVED, RECALL, REMEMBER  # fmt: skip
 from smartmemory_client.integrations.langgraph import SmartMemoryStore, memory_tools
 from tests.adapters import expectations as ex
 from tests.adapters.test_shared import _save_outside
@@ -632,6 +632,11 @@ def test_tools_remember_recall_replace_and_forget(target) -> None:
         _call(store, "alice", "forget", {"note_id": note_id})
         assert _call(store, "alice", "recall", question).content == NOTHING_SAVED
         assert store.search(ALICE) == []
+
+
+def test_the_model_is_given_the_declared_words() -> None:
+    given = {tool.name: tool.description for tool in memory_tools()}
+    assert given == {s.name: s.description for s in (REMEMBER, RECALL, FORGET)}
 
 
 def test_c3_the_model_cannot_choose_the_person(store, service) -> None:

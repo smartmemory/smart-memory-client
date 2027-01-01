@@ -5,6 +5,7 @@
 - Added: Claude Agent SDK adapter: `memory_server(notes)` and `recall_hook(notes)` in `smartmemory_client.integrations.claude_agent`. Install with `pip install "smartmemory-client[claude-agent]"`.
 - test: the `dev` extra installs the three frameworks, so CI runs the adapter tests.
 - fix: an adapter says that no notes are saved only when the person has none in any space (DIST-ADAPTER-EMPTY-ANSWER-1). After LangGraph saved under `("memories",)`, the LlamaIndex and Claude tools, block and hook (and the other way round) now say that nothing is saved here and that another part of the app keeps notes, without showing any of them. Which notes an adapter recalls is unchanged.
+- fix: the descriptions of `remember`, `recall` and `forget` say when to call them, not only what they do (DIST-ADAPTER-RECALL-WORDS-1). A real model in a new LangChain chat answered "Where do I live?" without calling `recall`, although the note was saved. All three adapters share the words. They also ask for notes and questions in the user's own words ("I live in Lisbon."), as the Claude adapter already did for notes: in Lite, "Where do I live?" did not find "The user lives in Lisbon." The README has a line of system text for the same purpose.
 - docs: the README section "Memory for agent frameworks" and a guide on the documentation site. The three adapters were run from a built wheel in Lite and on a local service.
 
 ## Unreleased - Shared core of the framework adapters (DIST-ADAPTER-SHARED-1, 2027-01-01)

@@ -54,6 +54,20 @@ notes.put("home", "I live in Lisbon.")
 print(notes.search("Where do I live?")[0].text)
 ```
 
+A LangChain agent looks a note up only when its model calls `recall`. The tools say when to do that. Say it in your system text too:
+
+```python
+from langchain.agents import create_agent
+from smartmemory_client.integrations.langgraph import SmartMemoryStore, memory_tools
+
+agent = create_agent(
+    model,
+    tools=memory_tools(),
+    store=SmartMemoryStore(memories, user_label=1),
+    system_prompt="What the user told you in earlier conversations is not in this chat. Call recall before you answer anything about the user, and before you say that you do not know something.",
+)
+```
+
 Hosted memory needs one workspace per person, which your app creates. Forgetting a note does not reach the framework's own chat history. The [framework adapters guide](https://docs.smartmemory.ai/smartmemory/guides/framework-adapters/) has each framework's setup and the limits.
 
 ## Quick Start

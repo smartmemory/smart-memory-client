@@ -58,24 +58,36 @@ def _arguments(required: list[str], **properties: str) -> dict[str, Any]:
     }
 
 
+# A search finds a note far better when both are worded alike: "Where do I live?" misses "The user lives in Lisbon."
+# The LlamaIndex block and the Claude hook search with the user's own prompt, so notes and questions are in the first
+# person.
 REMEMBER = ToolSpec(
     "remember",
-    "Save one fact about the user for later conversations. To correct a saved note, pass its id, and the new text "
+    "Save one fact about the user for later conversations. Call this when the user asks you to remember or correct "
+    "something, and before you say that you will remember it. To correct a saved note, pass its id, and the new text "
     "replaces the old one. Returns the id of the note.",
     _arguments(
         ["text"],
-        text="The fact, as one full sentence that makes sense on its own.",
+        text="The fact as one full sentence in the user's own words, in the first person and present tense where it "
+        'fits, for example "I have two cats." Never "The user has two cats."',
         note_id="Only to replace a saved note: its id, as recall or remember returned it.",
     ),
 )
 RECALL = ToolSpec(
     "recall",
-    "Look up what was saved about the user in earlier conversations. Returns the best matching notes with their ids.",
-    _arguments(["query"], query="What you want to know, as a question."),
+    "Look up what was saved about the user in earlier conversations. Call this before you answer anything about the "
+    "user, their plans, their preferences or an earlier conversation, and before you say that you do not know "
+    "something, unless the answer is already in this chat. Returns the best matching notes with their ids.",
+    _arguments(
+        ["query"],
+        query="What you want to know, as one short question in the user's own words, in the first person, for example "
+        '"Which pets do I have?" Never "Which pets does the user have?"',
+    ),
 )
 FORGET = ToolSpec(
     "forget",
-    "Delete one saved note for good. Use recall first to find its id.",
+    "Delete one saved note for good. Call this when the user asks you to forget something, and before you say that it "
+    "is forgotten. Use recall first to find its id.",
     _arguments(
         ["note_id"], note_id="The id of the note, as recall or remember returned it."
     ),
