@@ -95,6 +95,9 @@ class LitePlace:
                 return
             cursor = page.next_cursor
 
+    def check_readable(self) -> None:
+        """Nothing to ask: Lite has no count of rows it left out."""
+
     def search(self, query: str, size: int) -> Hits:
         with self._lock:
             results = self._memory.search(query, top_k=size)

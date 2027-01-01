@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import logging
 import os
 import threading
 from collections.abc import Callable, Iterator
@@ -31,10 +30,10 @@ from smartmemory_client.integrations._notes import (
     owner_hash,
 )
 
-logger = logging.getLogger(__name__)
-
 _PAGE = 200
 _STRIPES = 64
+# Rows the service left out of a listing: this person's own, and those whose owner it could not read either.
+_SKIP_COUNTS = ("skipped_rows", "unattributable_skipped_rows")
 
 
 def find_credential(api_key: str | None, token: str | None) -> str:
@@ -127,24 +126,33 @@ class HostedPlace:
 
     def _check_people(self, owner: str) -> None:
         """Refuse a workspace that already holds another person's notes, before the first read or write."""
-        everyone = self._client.list_memories(limit=1, metadata_key=MARK, metadata_value=MARK_VALUE)["total"]
-        this_person = self._client.list_memories(limit=1, metadata_key=OWNER, metadata_value=owner)["total"]
+        everyone = self._list(MARK, MARK_VALUE, limit=1)["total"]
+        this_person = self._list(OWNER, owner, limit=1)["total"]
         if everyone == this_person:
             return
         # The two counts can differ because a save came between them, so look at the notes themselves.
         if any(row.props.get(OWNER) != owner for row in self.rows()):
             raise SharedWorkspaceError
 
+    def _list(self, name: str, value: str, *, limit: int = _PAGE, offset: int = 0) -> dict[str, Any]:
+        """One page of the saved notes. Every listing goes through here: a page with rows left out is an error."""
+        page = self._client.list_memories(limit=limit, offset=offset, metadata_key=name, metadata_value=value)
+        if any(page.get(count) for count in _SKIP_COUNTS):
+            raise MemoryUnavailableError(
+                "The service could not read every saved note, so nothing was shown or deleted, and a save is not "
+                "confirmed."
+            )
+        return page
+
+    def check_readable(self) -> None:
+        self._list(MARK, MARK_VALUE, limit=1)
+
     def lock(self, key_hash: str) -> AbstractContextManager[Any]:
         stripe = int(hashlib.sha256(key_hash.encode()).hexdigest(), 16) % _STRIPES
         return self._key_locks[stripe]
 
     def find(self, key_hash: str) -> list[Row]:
-        page = self._client.list_memories(limit=_PAGE, metadata_key=KEY, metadata_value=key_hash)
-        rows = [_row(item) for item in page["items"]]
-        if not rows and page.get("skipped_rows"):
-            raise MemoryUnavailableError("The service could not read every saved note, so this one may exist.")
-        return rows
+        return [_row(item) for item in self._list(KEY, key_hash)["items"]]
 
     def read(self, row_id: str) -> Row | None:
         try:
@@ -171,11 +179,7 @@ class HostedPlace:
     def rows(self) -> Iterator[Row]:
         offset = 0
         while True:
-            page = self._client.list_memories(
-                limit=_PAGE, offset=offset, metadata_key=MARK, metadata_value=MARK_VALUE
-            )
-            if offset == 0 and page.get("skipped_rows"):
-                logger.warning("The service could not read %s saved note(s). They are missing.", page["skipped_rows"])
+            page = self._list(MARK, MARK_VALUE, offset=offset)
             yield from map(_row, page["items"])
             offset += _PAGE
             if offset >= page["total"]:

@@ -88,6 +88,9 @@ class Place(Protocol):
 
     def search(self, query: str, size: int) -> Hits: ...
 
+    def check_readable(self) -> None:
+        """Raise when the place says that it holds notes it cannot read."""
+
     def close(self) -> None: ...
 
 
@@ -160,6 +163,12 @@ class _OwnPlace:
         return sorted(notes, key=lambda note: (_text_time(note.created_at), note.space, note.key))
 
     def search(self, query: str, limit: int, keep: Callable[[Note], bool]) -> NoteList:
+        notes = self._search(query, limit, keep)
+        if not notes:
+            self._place.check_readable()  # A search does not say that a note was unreadable, only a listing does.
+        return notes
+
+    def _search(self, query: str, limit: int, keep: Callable[[Note], bool]) -> NoteList:
         size = min(max(limit * 4, _FIRST_LOOK), MAX_RESULTS)
         while True:
             hits = self._place.search(query, size)
@@ -433,7 +442,7 @@ class PlacePool:
         self._shut(idle)
 
     def _claim_idle(self, keep: int) -> list[tuple[str, _Entry]]:
-        """Pick idle places over the limit, oldest first, and count ourselves as their user while closing."""
+        """Pick idle places over the limit, oldest first, and count ourselves as their user until ``_shut`` is done."""
         extra = len(self._entries) - keep
         idle = [(name, entry) for name, entry in self._entries.items() if entry.users == 0][: max(extra, 0)]
         for _, entry in idle:
@@ -443,7 +452,12 @@ class PlacePool:
     def _shut(self, idle: list[tuple[str, _Entry]]) -> None:
         for name, entry in idle:
             with entry.lock:
-                place, entry.place = entry.place, None
+                with self._lock:
+                    if entry.users > 1:  # Leased since it was picked. The end of that lease looks for idle ones again.
+                        entry.users -= 1
+                        continue
+                    # From here on a new lease waits for entry.lock, finds no place and opens a fresh one.
+                    place, entry.place = entry.place, None
                 try:
                     if place is not None:
                         place.close()

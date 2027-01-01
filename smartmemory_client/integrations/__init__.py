@@ -8,6 +8,9 @@
     notes.search("Where do I live?")[0].text
 
 A memory that cannot be reached raises ``MemoryUnavailableError``. It is never an empty answer.
+
+An app must give each person their own workspace: two processes that start with the same empty workspace for two people
+are not stopped at that moment.
 """
 
 from __future__ import annotations

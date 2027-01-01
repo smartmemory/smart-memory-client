@@ -24,7 +24,7 @@ from smartmemory_client.integrations import (
     SharedWorkspaceError,
     UnknownWorkspaceError,
 )
-from smartmemory_client.integrations import _notes
+from smartmemory_client.integrations import _hosted, _notes
 from smartmemory_client.integrations._tools import NO_MATCH, NOTHING_SAVED
 from tests.adapters import expectations as ex
 
@@ -230,12 +230,86 @@ def test_incomplete_search_looks_wider_once_and_warns(memories, service, caplog)
     assert "incomplete: 1 notes were checked" in caplog.text
 
 
-def test_a_row_the_service_cannot_read_is_not_a_missing_note(memories, service) -> None:
+@pytest.fixture(params=["skipped_rows", "unattributable_skipped_rows"])
+def unreadable(request) -> dict[str, int]:
+    """What the service says when it left one row out because it could not read it."""
+    return {request.param: 1}
+
+
+NOTE_CALLS = {
+    "list": lambda notes: notes.list(),
+    "search": lambda notes: notes.search("locker"),
+    "get": lambda notes: notes.get("home"),
+    "get another key": lambda notes: notes.get("door"),
+    "save": lambda notes: notes.put("door", ex.LOCKER),
+    "replace": lambda notes: notes.put("home", ex.LISBON),
+    "delete": lambda notes: notes.delete("home"),
+}
+
+
+def test_a_row_the_service_cannot_read_is_an_error(memories, service, caplog, unreadable) -> None:
+    """The place is open already, so each operation has to see the count by itself. Nothing is changed."""
     alice = memories.for_user("alice")
-    assert alice.get("home") is None
-    service.skipped = 1
-    with pytest.raises(MemoryUnavailableError):
-        alice.get("home")
+    alice.put("home", ex.OSLO)
+    service.skipped = unreadable
+    service.calls.clear()
+    told = {}
+    for name, call in NOTE_CALLS.items():
+        try:
+            told[name] = f"answered {call(alice)!r}"
+        except MemoryUnavailableError as error:
+            told[name] = str(error)
+    assert {name: text for name, text in told.items() if "could not read every saved note" not in text} == {}
+    assert [item["content"] for item in service.items.values()] == [ex.OSLO]
+    assert set(service.calls) == {"GET /memory/list", "POST /memory/search"}
+    assert ex.leaks("".join(told.values()) + caplog.text, KEY) == []
+
+
+def test_a_row_the_service_cannot_read_stops_the_check_for_other_people(memories, service, unreadable) -> None:
+    """Both counts of notes agree here, but the row that is missing could be somebody else's."""
+    service.skipped = unreadable
+    with pytest.raises(MemoryUnavailableError, match="could not read every saved note"):
+        memories.for_user("alice").put("home", ex.LISBON)
+    assert set(service.calls) == {"GET /memory/list"} and service.items == {}
+
+
+def test_the_tools_never_say_nothing_is_saved_over_an_unreadable_row(memories, service, caplog, unreadable) -> None:
+    alice = memories.for_user("alice")
+    assert alice.list() == []
+    service.skipped = unreadable
+    _tools_tell_an_unreadable_row(MemoryTools(alice))
+    assert service.items == {}
+    service.skipped = {}
+    alice.put("home", ex.OSLO)
+    service.skipped = unreadable
+    _tools_tell_an_unreadable_row(MemoryTools(alice))
+    assert [item["content"] for item in service.items.values()] == [ex.OSLO]
+    assert ex.leaks(caplog.text, KEY) == []
+
+
+def _tools_tell_an_unreadable_row(tools: MemoryTools) -> None:
+    recalled = tools.recall("locker")
+    assert "This does not mean there are none." in recalled.text
+    for result in (recalled, tools.remember(ex.LISBON), tools.remember(ex.LISBON, "home"), tools.forget("home")):
+        assert result.is_error and "could not read every saved note" in result.text
+        assert NOTHING_SAVED not in result.text and NO_MATCH not in result.text
+        assert ex.leaks(result.text, KEY) == []
+
+
+def test_a_row_that_becomes_unreadable_on_a_later_page_is_an_error(memories, service, monkeypatch, unreadable) -> None:
+    alice = memories.for_user("alice")
+    monkeypatch.setattr(_hosted, "_PAGE", 1)
+    for key in ("home", "door"):
+        alice.put(key, ex.LISBON)
+    answer = service._list
+
+    def second_page_differs(params, own):
+        service.skipped = unreadable if params["offset"] == "1" else {}
+        return answer(params, own)
+
+    monkeypatch.setattr(service, "_list", second_page_differs)
+    with pytest.raises(MemoryUnavailableError, match="could not read every saved note"):
+        alice.list()
 
 
 @pytest.mark.parametrize(("status", "words"), [(503, "HTTP 503"), (401, "refused the key"), (403, "scopes"), (429, "limit of this account")])
@@ -365,6 +439,45 @@ def test_the_pool_closes_idle_places_and_never_one_in_use() -> None:
         pool.close()
         assert not a.closed
     assert a.closed
+
+
+@pytest.mark.parametrize("end", ["full", "closed"])
+def test_a_place_chosen_for_closing_stays_open_when_it_is_leased_again(monkeypatch, end) -> None:
+    """The closing thread stops between choosing "a" and closing it, and "a" is leased in that moment."""
+    pool, chosen, leased = _notes.PlacePool(1), threading.Event(), threading.Event()
+    opened: list[_Place] = []
+    shut = pool._shut
+
+    def open_place() -> _Place:
+        opened.append(_Place())
+        return opened[-1]
+
+    def slow_shut(idle) -> None:
+        if idle and threading.current_thread() is not threading.main_thread():
+            chosen.set()
+            assert leased.wait(10)
+        shut(idle)
+
+    def use_b() -> None:
+        with pool.lease("b", _Place):
+            pass
+
+    monkeypatch.setattr(pool, "_shut", slow_shut)
+    with pool.lease("a", open_place) as first:
+        pass
+    with ThreadPoolExecutor(1) as threads:
+        closing = threads.submit(use_b)
+        assert chosen.wait(10)
+        with pool.lease("a", open_place) as again:
+            leased.set()
+            closing.result(10)
+            assert again is first and not again.closed
+            if end == "closed":
+                pool.close()
+                assert not again.closed
+    # Calling the closing off must not leave a place open for good.
+    assert pool.open_count == (0 if end == "closed" else 1)
+    assert len(opened) == 1 and first.closed == (end == "closed")
 
 
 def test_a_place_that_did_not_open_is_tried_again() -> None:

@@ -90,7 +90,7 @@ class FakeService:
         self.coverage: dict = {}
         self.held = False
         self.status = 0
-        self.skipped = 0
+        self.skipped: dict[str, int] = {}
         self.after_add: Callable[[dict], None] | None = None
         self._lock = threading.Lock()
 
@@ -131,8 +131,9 @@ class FakeService:
     def _list(self, params: httpx.QueryParams, own: list[dict]) -> httpx.Response:
         rows = [i for i in own if i["metadata"].get(params["metadata_key"]) == params["metadata_value"]]
         start = int(params["offset"])
-        page = {"items": rows[start : start + int(params["limit"])], "total": len(rows), "skipped_rows": self.skipped}
-        return httpx.Response(200, json=page)
+        page = {"items": rows[start : start + int(params["limit"])], "total": len(rows)}
+        counts = {"skipped_rows": 0, "unattributable_skipped_rows": 0, **self.skipped}
+        return httpx.Response(200, json={**page, **counts})
 
     def _one(self, method: str, item: dict, body: dict) -> httpx.Response:
         if method == "DELETE":
