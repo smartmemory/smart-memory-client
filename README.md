@@ -35,7 +35,7 @@ pip install -e ".[dev]"
 
 Notes about each user for LangGraph, LangChain agents, LlamaIndex and the Claude Agent SDK, kept apart per person, in SmartMemory Lite on your machine or in the hosted service.
 
-These adapters are not in a published release yet. PyPI 2.0.11, the newest release when this was written, does not have the extras below.
+They need a release newer than 2.0.11. With 2.0.11 or older, `pip` installs the client without the extra and only warns.
 
 ```bash
 pip install "smartmemory-client[langgraph]"      # LangChain agents also need: pip install langchain
