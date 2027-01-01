@@ -71,7 +71,13 @@ class LitePlace:
         return None if item is None else _row(item)
 
     def save(self, key_hash: str, current: Row | None, text: str, props: dict[str, str]) -> None:
-        item = self._item(item_id=self._row_id(key_hash), content=text, memory_type="semantic", metadata=dict(props))
+        item = self._item(
+            item_id=self._row_id(key_hash),
+            content=text,
+            memory_type="semantic",
+            metadata=dict(props),
+            origin="sdk:add",  # Core's own default. Named here, core does not warn on every save.
+        )
         with self._lock:
             self._memory.add(item)
 
