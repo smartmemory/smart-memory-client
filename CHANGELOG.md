@@ -4,6 +4,7 @@
 - Added: `smartmemory_client.integrations.llama_index`: `SmartMemoryBlock` recalls a person's notes on every turn, `memory_tools` gives remember, recall and forget. With `save_messages=True` it also keeps chat, and a kept message that was deleted does not come back when the same chat is replayed. For this a record with one-way digests and no text stays in the person's memory. Install with `pip install "smartmemory-client[llama-index]"`.
 - Added: Claude Agent SDK adapter: `memory_server(notes)` and `recall_hook(notes)` in `smartmemory_client.integrations.claude_agent`. Install with `pip install "smartmemory-client[claude-agent]"`.
 - test: the `dev` extra installs the three frameworks, so CI runs the adapter tests.
+- docs: the README section "Memory for agent frameworks" and a guide on the documentation site. The three adapters were run from a built wheel in Lite and on a local service.
 
 ## Unreleased - Shared core of the framework adapters (DIST-ADAPTER-SHARED-1, 2027-01-01)
 
