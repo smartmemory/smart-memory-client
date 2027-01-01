@@ -4,8 +4,10 @@
     store = SmartMemoryStore(memories.for_user("alice"))  # an app for one person: no label is a person
 
     graph = builder.compile(store=store)
-    agent = create_agent(model, tools=memory_tools(), store=store)
+    agent = create_agent(model, tools=memory_tools(), store=store, system_prompt="...")
     agent.invoke(question, {"configurable": {"user_id": "alice"}})
+
+An agent recalls only when its model calls the tool. The README has a line of system text that tells it when.
 
 The person decides whose place is opened. The other labels sort items inside that place and protect nothing. An
 operation that names no person is refused. So take the person from your own sign-in, never from what a user typed.

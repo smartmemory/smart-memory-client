@@ -21,7 +21,13 @@ from mcp import Client  # noqa: E402
 from smartmemory_client import SmartMemoryClient  # noqa: E402
 from smartmemory_client.integrations import Memories, MemoryUnavailableError  # noqa: E402
 from smartmemory_client.integrations import claude_agent  # noqa: E402
-from smartmemory_client.integrations._tools import NO_MATCH, NOTHING_SAVED  # noqa: E402
+from smartmemory_client.integrations._tools import (
+    FORGET,
+    NO_MATCH,
+    NOTHING_SAVED,
+    RECALL,
+    REMEMBER,
+)  # noqa: E402
 from tests.adapters import expectations as ex  # noqa: E402
 
 TOOLS = "tests.adapters.test_claude_agent:tool_subject"
@@ -139,6 +145,15 @@ def test_killed_right_after_a_save(target: ex.Target) -> None:
     """E6."""
     ex.save_and_kill(TOOLS, target)
     assert _run(TOOLS, target, "empty")["texts"] == [ex.LISBON]
+
+
+def test_the_model_is_given_the_declared_words(notes) -> None:
+    async def listed() -> dict[str, str]:
+        async with Client(claude_agent.memory_server(notes)["instance"]) as client:
+            return {t.name: t.description for t in (await client.list_tools()).tools}
+
+    declared = {s.name: s.description for s in (REMEMBER, RECALL, FORGET)}
+    assert anyio.run(listed) == declared
 
 
 @pytest.mark.parametrize("subject", [TOOLS, HOOK])

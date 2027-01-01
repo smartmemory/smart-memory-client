@@ -27,7 +27,7 @@ from llama_index.core.memory import Memory  # noqa: E402
 from llama_index.core.storage.chat_store.base_db import MessageStatus  # noqa: E402
 
 from smartmemory_client.integrations import Memories, MemoryUnavailableError  # noqa: E402
-from smartmemory_client.integrations._tools import NO_MATCH  # noqa: E402
+from smartmemory_client.integrations._tools import FORGET, NO_MATCH, RECALL, REMEMBER  # noqa: E402
 from smartmemory_client.integrations.llama_index import SmartMemoryBlock, memory_tools  # noqa: E402
 from tests.adapters import expectations as ex  # noqa: E402
 
@@ -596,6 +596,11 @@ def test_aget_raises_when_the_service_is_not_reachable(question) -> None:
     ) as made:
         with pytest.raises(MemoryUnavailableError, match="could not be reached"):
             asyncio.run(_memory(made.for_user("alice")).aget(question))
+
+
+def test_the_model_is_given_the_declared_words(hosted_notes) -> None:
+    given = {t.metadata.name: t.metadata.description for t in memory_tools(hosted_notes)}  # fmt: skip
+    assert given == {s.name: s.description for s in (REMEMBER, RECALL, FORGET)}
 
 
 def test_the_agent_turn_does_not_go_on_without_memory(hosted_notes, service) -> None:
