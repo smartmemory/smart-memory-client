@@ -12,7 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from smartmemory_client.integrations._errors import INSTALL_LITE, MemoryUnavailableError
-from smartmemory_client.integrations._notes import MARK, MARK_VALUE, Hits, PlacePool, Row, owner_hash
+from smartmemory_client.integrations._notes import (
+    MARK,
+    MARK_VALUE,
+    Hits,
+    PlacePool,
+    Row,
+    owner_hash,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +62,9 @@ class LitePlace:
         self._owner = owner
         self._lock = threading.RLock()
         self._memory = create_lite_memory(
-            data_dir=str(folder), spawn_worker=False, pipeline_profile=PipelineConfig.lite(llm_enabled=False)
+            data_dir=str(folder),
+            spawn_worker=False,
+            pipeline_profile=PipelineConfig.lite(llm_enabled=False),
         )
 
     def lock(self, key_hash: str) -> AbstractContextManager[Any]:
@@ -70,7 +79,9 @@ class LitePlace:
             item = self._memory.get(row_id)
         return None if item is None else _row(item)
 
-    def save(self, key_hash: str, current: Row | None, text: str, props: dict[str, str]) -> None:
+    def save(
+        self, key_hash: str, current: Row | None, text: str, props: dict[str, str]
+    ) -> None:
         item = self._item(
             item_id=self._row_id(key_hash),
             content=text,
@@ -89,7 +100,9 @@ class LitePlace:
         cursor = None
         while True:
             with self._lock:
-                page = self._memory.search_by_metadata_page({MARK: MARK_VALUE}, limit=_PAGE, cursor=cursor)
+                page = self._memory.search_by_metadata_page(
+                    {MARK: MARK_VALUE}, limit=_PAGE, cursor=cursor
+                )
             yield from map(_row, page.items)
             if not page.has_more:
                 return
@@ -102,11 +115,18 @@ class LitePlace:
         with self._lock:
             results = self._memory.search(query, top_k=size)
         items = list(results)
-        failed = list(getattr(getattr(results, "diagnostics", None), "lanes_failed", None) or ())
+        failed = list(
+            getattr(getattr(results, "diagnostics", None), "lanes_failed", None) or ()
+        )
         if failed and not items:
-            raise MemoryUnavailableError("The search failed, so nothing can be said about the notes.")
+            raise MemoryUnavailableError(
+                "The search failed, so nothing can be said about the notes."
+            )
         if failed:
-            logger.warning("%d part(s) of the search failed, so some notes may be missing from the answer.", len(failed))
+            logger.warning(
+                "%d part(s) of the search failed, so some notes may be missing from the answer.",
+                len(failed),
+            )
         return Hits([(item.item_id, _score(item)) for item in items])
 
     def close(self) -> None:

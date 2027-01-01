@@ -72,7 +72,13 @@ class Memories:
         self._people = people
 
     @classmethod
-    def lite(cls, folder: str | os.PathLike[str], *, extract: bool = False, max_open: int = 16) -> Memories:
+    def lite(
+        cls,
+        folder: str | os.PathLike[str],
+        *,
+        extract: bool = False,
+        max_open: int = 16,
+    ) -> Memories:
         """Memory on this computer, one folder per person below ``folder``.
 
         Needs the ``lite`` extra and, once, ``smartmemory-core install-models``. ``max_open`` is how many people's
@@ -107,10 +113,17 @@ class Memories:
         ``extract=True`` also pulls people, places and links out of new notes. A newer note may then retire an older
         one.
         """
-        from smartmemory_client.integrations._hosted import HostedPeople, find_credential
+        from smartmemory_client.integrations._hosted import (
+            HostedPeople,
+            find_credential,
+        )
 
         credential = find_credential(api_key, token)
-        return cls(HostedPeople(workspace_for, credential, base_url, timeout, extract, max_open))
+        return cls(
+            HostedPeople(
+                workspace_for, credential, base_url, timeout, extract, max_open
+            )
+        )
 
     def for_user(self, user: str) -> Notes:
         """One person's notes. Nothing is opened until the first read or write."""
@@ -124,7 +137,10 @@ class Memories:
         return self
 
     def __exit__(
-        self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
     ) -> None:
         self.close()
 

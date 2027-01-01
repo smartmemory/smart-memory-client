@@ -80,7 +80,9 @@ class Place(Protocol):
 
     def read(self, row_id: str) -> Row | None: ...
 
-    def save(self, key_hash: str, current: Row | None, text: str, props: dict[str, str]) -> None: ...
+    def save(
+        self, key_hash: str, current: Row | None, text: str, props: dict[str, str]
+    ) -> None: ...
 
     def remove(self, row: Row) -> None: ...
 
@@ -110,7 +112,9 @@ def owner_hash(user: str) -> str:
 def check_user(user: object) -> str:
     """Refuse a missing, blank or non-text user."""
     if not isinstance(user, str) or not user.strip():
-        raise NoPersonError("No user was given, so no notes were opened. Pass the user's id as text.")
+        raise NoPersonError(
+            "No user was given, so no notes were opened. Pass the user's id as text."
+        )
     return user
 
 
@@ -131,7 +135,9 @@ class _OwnPlace:
             self._place.save(key_hash, current[0] if current else None, text, props)
             after = self.find(key_hash)
             if not after or (current and after[0].props[DOC] == current[0].props[DOC]):
-                raise MemoryUnavailableError("The save could not be confirmed, so the note may not have been saved.")
+                raise MemoryUnavailableError(
+                    "The save could not be confirmed, so the note may not have been saved."
+                )
             self._remove_doubles(after[1:])
             return _to_note(after[0])
 
@@ -139,7 +145,8 @@ class _OwnPlace:
         if not doubles:
             return
         logger.warning(
-            "Two writers saved the same note at once. The newest stays, %d older one(s) are deleted.", len(doubles)
+            "Two writers saved the same note at once. The newest stays, %d older one(s) are deleted.",
+            len(doubles),
         )
         for row in doubles:
             self._place.remove(row)
@@ -150,7 +157,9 @@ class _OwnPlace:
             for row in rows:
                 self._place.remove(row)
             if rows and self.find(key_hash):
-                raise MemoryUnavailableError("The note is still there after the delete. Try again.")
+                raise MemoryUnavailableError(
+                    "The note is still there after the delete. Try again."
+                )
             return bool(rows)
 
     def all(self) -> NoteList:
@@ -160,7 +169,9 @@ class _OwnPlace:
             if held is None or _age(row) > _age(held):
                 newest[row.props[KEY]] = row
         notes = [_to_note(row) for row in newest.values()]
-        return sorted(notes, key=lambda note: (_text_time(note.created_at), note.space, note.key))
+        return sorted(
+            notes, key=lambda note: (_text_time(note.created_at), note.space, note.key)
+        )
 
     def search(self, query: str, limit: int, keep: Callable[[Note], bool]) -> NoteList:
         notes = self._search(query, limit, keep)
@@ -184,7 +195,9 @@ class _OwnPlace:
                 return notes
             size = MAX_RESULTS
 
-    def _read_hits(self, hits: Hits, limit: int, keep: Callable[[Note], bool]) -> NoteList:
+    def _read_hits(
+        self, hits: Hits, limit: int, keep: Callable[[Note], bool]
+    ) -> NoteList:
         """Read every hit again by id, so a deleted or replaced text in a late index never comes back."""
         notes: dict[str, Note] = {}
         for row_id, score in hits.found:
@@ -229,7 +242,12 @@ class Notes:
     # --- write ---
 
     def put(
-        self, key: str, text: str, *, space: Sequence[str] = (), data: dict[str, Any] | None = None
+        self,
+        key: str,
+        text: str,
+        *,
+        space: Sequence[str] = (),
+        data: dict[str, Any] | None = None,
     ) -> Note:
         """Save a note. Saving again on the same key replaces its text and data."""
         labels = _check_space(space)
@@ -268,7 +286,9 @@ class Notes:
     ) -> NoteList:
         """Notes in the order they were first saved. ``where`` is a test that must not raise."""
         keep = _filter(_check_space(space), exact, where)
-        notes = [note for note in self._use("list the notes", _OwnPlace.all) if keep(note)]
+        notes = [
+            note for note in self._use("list the notes", _OwnPlace.all) if keep(note)
+        ]
         return notes[offset:] if limit is None else notes[offset : offset + limit]
 
     def search(
@@ -284,9 +304,13 @@ class Notes:
         if not isinstance(query, str) or not query.strip():
             raise InvalidNoteError("A search needs a question.")
         if not 1 <= limit <= MAX_RESULTS:
-            raise InvalidNoteError(f"A search returns between 1 and {MAX_RESULTS} notes.")
+            raise InvalidNoteError(
+                f"A search returns between 1 and {MAX_RESULTS} notes."
+            )
         keep = _filter(_check_space(space), exact, where)
-        return self._use("search the notes", lambda place: place.search(query, limit, keep))
+        return self._use(
+            "search the notes", lambda place: place.search(query, limit, keep)
+        )
 
     def _use(self, action: str, work: Callable[[_OwnPlace], Any]) -> Any:
         """Run ``work`` on this person's place. The error is raised outside ``except``, free of its origin."""
@@ -308,8 +332,12 @@ def _check_key(key: object) -> str:
 
 
 def _check_space(space: Sequence[str]) -> tuple[str, ...]:
-    if isinstance(space, str) or not all(isinstance(label, str) and label for label in space):
-        raise InvalidNoteError("The space of a note is a tuple of labels, each a text that is not empty.")
+    if isinstance(space, str) or not all(
+        isinstance(label, str) and label for label in space
+    ):
+        raise InvalidNoteError(
+            "The space of a note is a tuple of labels, each a text that is not empty."
+        )
     return tuple(space)
 
 
@@ -328,11 +356,17 @@ def _to_json(doc: dict[str, Any]) -> str:
 def _read_doc(row: Row) -> dict[str, Any]:
     try:
         doc = json.loads(row.props[DOC])
-        if isinstance(doc, dict) and isinstance(doc["key"], str) and isinstance(doc["space"], list):
+        if (
+            isinstance(doc, dict)
+            and isinstance(doc["key"], str)
+            and isinstance(doc["space"], list)
+        ):
             return doc
     except (KeyError, TypeError, ValueError):
         pass
-    raise MemoryUnavailableError("A saved note could not be read: something outside the adapter changed it.")
+    raise MemoryUnavailableError(
+        "A saved note could not be read: something outside the adapter changed it."
+    )
 
 
 def _age(row: Row) -> tuple[str, str]:
@@ -444,7 +478,9 @@ class PlacePool:
     def _claim_idle(self, keep: int) -> list[tuple[str, _Entry]]:
         """Pick idle places over the limit, oldest first, and count ourselves as their user until ``_shut`` is done."""
         extra = len(self._entries) - keep
-        idle = [(name, entry) for name, entry in self._entries.items() if entry.users == 0][: max(extra, 0)]
+        idle = [
+            (name, entry) for name, entry in self._entries.items() if entry.users == 0
+        ][: max(extra, 0)]
         for _, entry in idle:
             entry.users += 1
         return idle
@@ -453,7 +489,9 @@ class PlacePool:
         for name, entry in idle:
             with entry.lock:
                 with self._lock:
-                    if entry.users > 1:  # Leased since it was picked. The end of that lease looks for idle ones again.
+                    if (
+                        entry.users > 1
+                    ):  # Leased since it was picked. The end of that lease looks for idle ones again.
                         entry.users -= 1
                         continue
                     # From here on a new lease waits for entry.lock, finds no place and opens a fresh one.
@@ -462,8 +500,15 @@ class PlacePool:
                     if place is not None:
                         place.close()
                 except Exception as error:
-                    logger.warning("A person's memory did not close cleanly (%s).", type(error).__name__)
+                    logger.warning(
+                        "A person's memory did not close cleanly (%s).",
+                        type(error).__name__,
+                    )
             with self._lock:
                 entry.users -= 1
-                if entry.users == 0 and entry.place is None and self._entries.get(name) is entry:
+                if (
+                    entry.users == 0
+                    and entry.place is None
+                    and self._entries.get(name) is entry
+                ):
                     del self._entries[name]

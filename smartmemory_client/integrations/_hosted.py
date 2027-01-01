@@ -40,7 +40,12 @@ def find_credential(api_key: str | None, token: str | None) -> str:
     """The key or token to send. What the app passes wins over the environment."""
     if api_key and token:
         raise MissingCredentialsError("Give api_key or token, not both.")
-    found = api_key or token or os.getenv("SMARTMEMORY_TOKEN") or os.getenv("SMARTMEMORY_API_KEY")
+    found = (
+        api_key
+        or token
+        or os.getenv("SMARTMEMORY_TOKEN")
+        or os.getenv("SMARTMEMORY_API_KEY")
+    )
     if not found or not found.strip():
         raise MissingCredentialsError(
             "Hosted memory needs a key. Pass api_key= or set SMARTMEMORY_API_KEY. Without an account, use Memories.lite."
@@ -61,7 +66,9 @@ class HostedPeople:
         max_open: int,
     ) -> None:
         if not callable(workspace_for):
-            raise TypeError("workspace_for must be a function that takes a user id and returns a workspace id")
+            raise TypeError(
+                "workspace_for must be a function that takes a user id and returns a workspace id"
+            )
         self._workspace_for = workspace_for
         self._extract = extract
         self._new_client = lambda workspace: SmartMemoryClient(
@@ -81,7 +88,10 @@ class HostedPeople:
     @contextmanager
     def lease(self, user: str) -> Iterator[Place]:
         workspace, owner = self._workspace(user), owner_hash(user)
-        with self._pool.lease(workspace, lambda: HostedPlace(self._new_client(workspace), owner, self._extract)) as place:
+        with self._pool.lease(
+            workspace,
+            lambda: HostedPlace(self._new_client(workspace), owner, self._extract),
+        ) as place:
             # Looked at again here: the other person may have come between the lookup and now.
             self._refuse_shared(workspace)
             yield place
@@ -92,9 +102,13 @@ class HostedPeople:
         except Exception as error:
             workspace, failed = None, type(error).__name__
         if failed:
-            raise UnknownWorkspaceError(f"The app's workspace_for failed for this person ({failed}).")
+            raise UnknownWorkspaceError(
+                f"The app's workspace_for failed for this person ({failed})."
+            )
         if not isinstance(workspace, str) or not workspace.strip():
-            raise UnknownWorkspaceError("The app has no workspace for this person. Create one when the person signs up.")
+            raise UnknownWorkspaceError(
+                "The app has no workspace for this person. Create one when the person signs up."
+            )
         with self._lock:
             self._people_of.setdefault(workspace, set()).add(owner_hash(user))
         self._refuse_shared(workspace)
@@ -113,7 +127,9 @@ class HostedPeople:
 class HostedPlace:
     """One person's workspace, with a client of its own."""
 
-    def __init__(self, client: SmartMemoryClient, owner: str, extract: bool = False) -> None:
+    def __init__(
+        self, client: SmartMemoryClient, owner: str, extract: bool = False
+    ) -> None:
         self._client = client
         self._extract = extract
         self._search_lock = threading.Lock()
@@ -134,9 +150,13 @@ class HostedPlace:
         if any(row.props.get(OWNER) != owner for row in self.rows()):
             raise SharedWorkspaceError
 
-    def _list(self, name: str, value: str, *, limit: int = _PAGE, offset: int = 0) -> dict[str, Any]:
+    def _list(
+        self, name: str, value: str, *, limit: int = _PAGE, offset: int = 0
+    ) -> dict[str, Any]:
         """One page of the saved notes. Every listing goes through here: a page with rows left out is an error."""
-        page = self._client.list_memories(limit=limit, offset=offset, metadata_key=name, metadata_value=value)
+        page = self._client.list_memories(
+            limit=limit, offset=offset, metadata_key=name, metadata_value=value
+        )
         if any(page.get(count) for count in _SKIP_COUNTS):
             raise MemoryUnavailableError(
                 "The service could not read every saved note, so nothing was shown or deleted, and a save is not "
@@ -161,12 +181,18 @@ class HostedPlace:
             return None
         return Row(item.item_id, item.content, dict(item.metadata or {}))
 
-    def save(self, key_hash: str, current: Row | None, text: str, props: dict[str, str]) -> None:
+    def save(
+        self, key_hash: str, current: Row | None, text: str, props: dict[str, str]
+    ) -> None:
         if current is not None:
-            if is_held_for_review(self._client.update(current.id, content=text, metadata=dict(props))):
+            if is_held_for_review(
+                self._client.update(current.id, content=text, metadata=dict(props))
+            ):
                 raise EditHeldError
         elif self._extract:
-            self._client.add(text, metadata=dict(props), use_pipeline=True, wait="stored")
+            self._client.add(
+                text, metadata=dict(props), use_pipeline=True, wait="stored"
+            )
         else:
             self._client.add(text, metadata=dict(props), use_pipeline=False, embed=True)
 
@@ -186,10 +212,16 @@ class HostedPlace:
                 return
 
     def search(self, query: str, size: int) -> Hits:
-        with self._search_lock:  # The client keeps the coverage of its last search only.
-            items = self._client.search(query, top_k=size, metadata_filter={MARK: MARK_VALUE})
+        with (
+            self._search_lock
+        ):  # The client keeps the coverage of its last search only.
+            items = self._client.search(
+                query, top_k=size, metadata_filter={MARK: MARK_VALUE}
+            )
             coverage = dict(self._client.last_search_coverage or {})
-        incomplete = coverage.get("complete") is False or bool(coverage.get("metadata_filter_incomplete"))
+        incomplete = coverage.get("complete") is False or bool(
+            coverage.get("metadata_filter_incomplete")
+        )
         return Hits([(item.item_id, _score(item)) for item in items], incomplete)
 
     def close(self) -> None:
@@ -197,7 +229,11 @@ class HostedPlace:
 
 
 def _row(item: dict[str, Any]) -> Row:
-    return Row(str(item["item_id"]), item.get("content") or "", dict(item.get("metadata") or {}))
+    return Row(
+        str(item["item_id"]),
+        item.get("content") or "",
+        dict(item.get("metadata") or {}),
+    )
 
 
 def _score(item: Any) -> float | None:

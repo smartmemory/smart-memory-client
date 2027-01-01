@@ -94,7 +94,9 @@ def open_memories(target: Target) -> Any:
 
     if target.mode == "lite":
         return Memories.lite(target.folder)
-    return Memories.hosted(workspace_for=target.workspaces.get, base_url=target.base_url, timeout=20)
+    return Memories.hosted(
+        workspace_for=target.workspaces.get, base_url=target.base_url, timeout=20
+    )
 
 
 class CoreSubject:
@@ -110,7 +112,10 @@ class CoreSubject:
         self.memories.for_user(user).delete(key)
 
     def recall(self, user: str, question: str, limit: int) -> list[str]:
-        return [note.text for note in self.memories.for_user(user).search(question, limit=limit)]
+        return [
+            note.text
+            for note in self.memories.for_user(user).search(question, limit=limit)
+        ]
 
     def texts(self, user: str) -> list[str]:
         return [note.text for note in self.memories.for_user(user).list()]
@@ -156,24 +161,42 @@ def look(subject: Subject) -> dict[str, Any]:
 def ask(subject: Subject) -> dict[str, Any]:
     """Q1 to Q8 for several result sizes, and the known gap."""
     answers = [
-        {"id": q.id, "person": q.person, "answers": {n: subject.recall(q.person, q.text, n) for n in (1, 5, MANY)}}
+        {
+            "id": q.id,
+            "person": q.person,
+            "answers": {n: subject.recall(q.person, q.text, n) for n in (1, 5, MANY)},
+        }
         for q in QUESTIONS
     ]
-    return {"questions": answers, "known_gap": subject.recall(ALICE, KNOWN_GAP, 5), **look(subject)}
+    return {
+        "questions": answers,
+        "known_gap": subject.recall(ALICE, KNOWN_GAP, 5),
+        **look(subject),
+    }
 
 
 def delete_again(subject: Subject) -> dict[str, Any]:
     """E3: a second delete is no error, and a new text on the key brings back only the new text."""
     subject.forget(ALICE, "door")
     subject.save(ALICE, "door", "The door is painted blue.")
-    return {"read": subject.read(ALICE, "door"), "recall": subject.recall(ALICE, "What is the door code?", MANY)}
+    return {
+        "read": subject.read(ALICE, "door"),
+        "recall": subject.recall(ALICE, "What is the door code?", MANY),
+    }
 
 
 def two_people(subject: Subject) -> dict[str, Any]:
     """E4: the same keys, 20 saves each at the same time, then Bob tries Alice's key."""
     jobs = [(person, n) for n in range(PARALLEL_SAVES) for person in (ALICE, BOB)]
     with ThreadPoolExecutor(8) as threads:
-        list(threads.map(lambda job: subject.save(job[0], f"pet-{job[1]}", f"{job[0]} has pet number {job[1]}."), jobs))
+        list(
+            threads.map(
+                lambda job: subject.save(
+                    job[0], f"pet-{job[1]}", f"{job[0]} has pet number {job[1]}."
+                ),
+                jobs,
+            )
+        )
     subject.save(ALICE, "only-alice", "alice plays the cello.")
     before = subject.read(BOB, "only-alice")
     subject.forget(BOB, "only-alice")
@@ -181,14 +204,20 @@ def two_people(subject: Subject) -> dict[str, Any]:
     return {
         "before": before,
         "texts": {person: subject.texts(person) for person in (ALICE, BOB)},
-        "recall": {person: subject.recall(person, "Which pet number?", MANY) for person in (ALICE, BOB)},
+        "recall": {
+            person: subject.recall(person, "Which pet number?", MANY)
+            for person in (ALICE, BOB)
+        },
         "alice_still_has": subject.read(ALICE, "only-alice"),
     }
 
 
 def empty(subject: Subject) -> dict[str, Any]:
     """E8: a person without notes gets an empty answer and no error."""
-    return {"recall": subject.recall(ALICE, "Where do I live?", 5), "texts": subject.texts(ALICE)}
+    return {
+        "recall": subject.recall(ALICE, "Where do I live?", 5),
+        "texts": subject.texts(ALICE),
+    }
 
 
 def save_and_wait(subject: Subject) -> dict[str, Any]:
@@ -218,10 +247,17 @@ def _failure(call: Callable[[], Any]) -> dict[str, Any]:
         return {"error": None, "answer": repr(call())}
     except Exception as error:
         printed = "".join(traceback.format_exception(error))
-        return {"error": type(error).__name__, "message": str(error), "printed": printed}
+        return {
+            "error": type(error).__name__,
+            "message": str(error),
+            "printed": printed,
+        }
 
 
-STEPS = {f.__name__: f for f in (save, ask, delete_again, two_people, empty, save_and_wait, failures)}
+STEPS = {
+    f.__name__: f
+    for f in (save, ask, delete_again, two_people, empty, save_and_wait, failures)
+}
 
 
 # --- running a step ---
@@ -233,19 +269,44 @@ class Ran:
     log: str
 
 
-def _command(subject: str, target: Target, step: str, block: str) -> tuple[list[str], dict[str, Any]]:
+def _command(
+    subject: str, target: Target, step: str, block: str
+) -> tuple[list[str], dict[str, Any]]:
     root = Path(__file__).resolve().parents[2]
-    env = {**os.environ, "PYTHONPATH": str(root), "HF_HUB_OFFLINE": "1", "TOKENIZERS_PARALLELISM": "false"}
-    command = [sys.executable, "-m", "tests.adapters.expectations", subject, json.dumps(asdict(target)), step, block]
-    return command, {"cwd": root, "env": env, "text": True, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(root),
+        "HF_HUB_OFFLINE": "1",
+        "TOKENIZERS_PARALLELISM": "false",
+    }
+    command = [
+        sys.executable,
+        "-m",
+        "tests.adapters.expectations",
+        subject,
+        json.dumps(asdict(target)),
+        step,
+        block,
+    ]
+    return command, {
+        "cwd": root,
+        "env": env,
+        "text": True,
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+    }
 
 
-def run_step(subject: str, target: Target, step: str, *, without: str = "", timeout: float = 120) -> Ran:
+def run_step(
+    subject: str, target: Target, step: str, *, without: str = "", timeout: float = 120
+) -> Ran:
     """Run one step in a new process. ``without`` names a Python package that the process must not find."""
     command, options = _command(subject, target, step, without)
     done = subprocess.run(command, timeout=timeout, **options)
     if done.returncode:
-        raise AssertionError(f"step {step} ended with {done.returncode}:\n{done.stderr[-3000:]}")
+        raise AssertionError(
+            f"step {step} ended with {done.returncode}:\n{done.stderr[-3000:]}"
+        )
     return Ran(json.loads(done.stdout.splitlines()[-1]), done.stderr)
 
 
@@ -290,7 +351,9 @@ def _main(subject: str, target: str, step: str, block: str) -> None:
     module, name = subject.split(":")
     out = sys.stdout
     with contextlib.redirect_stdout(out if step == "save_and_wait" else sys.stderr):
-        made = getattr(importlib.import_module(module), name)(Target(**json.loads(target)))
+        made = getattr(importlib.import_module(module), name)(
+            Target(**json.loads(target))
+        )
         try:
             result = STEPS[step](made)
         finally:
@@ -308,21 +371,44 @@ def wrong_answers(result: dict[str, Any]) -> list[str]:
         for size, texts in got["answers"].items():
             label = f"{question.id} as {question.person}, up to {size}"
             if question.first and (not texts or question.first not in texts[0]):
-                wrong.append(f"{label}: first is {texts[:1]}, expected {question.first}")
-            wrong += [f"{label}: {word} came back" for word in question.never if any(word in text for text in texts)]
+                wrong.append(
+                    f"{label}: first is {texts[:1]}, expected {question.first}"
+                )
+            wrong += [
+                f"{label}: {word} came back"
+                for word in question.never
+                if any(word in text for text in texts)
+            ]
     return wrong
 
 
 def wrong_look(result: dict[str, Any]) -> list[str]:
     """What is wrong after the replace and the delete, in words."""
     wrong = []
-    if any("Oslo" in text for text in [*result["recall_oslo"], *result["texts"][ALICE], result["home"] or ""]):
+    if any(
+        "Oslo" in text
+        for text in [
+            *result["recall_oslo"],
+            *result["texts"][ALICE],
+            result["home"] or "",
+        ]
+    ):
         wrong.append("Oslo is still there")
-    if any("4417" in text for text in [*result["recall_door"], *result["texts"][ALICE], result["door"] or ""]):
+    if any(
+        "4417" in text
+        for text in [
+            *result["recall_door"],
+            *result["texts"][ALICE],
+            result["door"] or "",
+        ]
+    ):
         wrong.append("4417 is still there")
     if result["home"] != LISBON or result["door"] is not None:
         wrong.append("a read by key is wrong")
-    if result["texts"] != {ALICE: sorted([PEANUTS, LISBON, MIRA]), BOB: sorted([SHELLFISH, KYOTO])}:
+    if result["texts"] != {
+        ALICE: sorted([PEANUTS, LISBON, MIRA]),
+        BOB: sorted([SHELLFISH, KYOTO]),
+    }:
         wrong.append(f"the lists are wrong: {result['texts']}")
     return wrong
 
@@ -339,7 +425,9 @@ def wrong_people(result: dict[str, Any]) -> list[str]:
         if {text for text in result["texts"][person] if "pet number" in text} != own:
             wrong.append(f"the 20 notes of {person} are not complete")
         seen = result["texts"][person] + result["recall"][person]
-        if not result["recall"][person] or not all(text.startswith(person) for text in seen):
+        if not result["recall"][person] or not all(
+            text.startswith(person) for text in seen
+        ):
             wrong.append(f"{person} sees notes of somebody else, or none")
     return wrong
 
@@ -358,7 +446,9 @@ def wrong_failures(result: dict[str, Any], *words: str) -> list[str]:
 def leaks(text: str, *secrets: str) -> list[str]:
     """E9: which note texts or keys are in ``text``. Keys are named by position, never printed."""
     found = [note for note in SECRET_TEXTS if note in text]
-    return found + [f"secret {n}" for n, secret in enumerate(secrets) if secret and secret in text]
+    return found + [
+        f"secret {n}" for n, secret in enumerate(secrets) if secret and secret in text
+    ]
 
 
 if __name__ == "__main__":

@@ -33,7 +33,15 @@ HOSTED_TOKEN = "SMARTMEMORY_ADAPTER_TOKEN"
 
 @pytest.fixture(autouse=True)
 def no_key_from_outside(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("API_KEY", "TOKEN", "WORKSPACE_ID", "TEAM_ID", "CLIENT_HOST", "SERVER_HOST", "SERVER_PORT"):
+    for name in (
+        "API_KEY",
+        "TOKEN",
+        "WORKSPACE_ID",
+        "TEAM_ID",
+        "CLIENT_HOST",
+        "SERVER_HOST",
+        "SERVER_PORT",
+    ):
         monkeypatch.delenv(f"SMARTMEMORY_{name}", raising=False)
 
 
@@ -52,7 +60,9 @@ def lite(tmp_path) -> Target:
 @pytest.fixture
 def new_workspace(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[], str]]:
     """Makes workspaces on the local service, and removes each one by id at the end."""
-    base_url, key, token = (os.getenv(name) for name in (HOSTED, HOSTED_KEY, HOSTED_TOKEN))
+    base_url, key, token = (
+        os.getenv(name) for name in (HOSTED, HOSTED_KEY, HOSTED_TOKEN)
+    )
     if not base_url or not key or not token:
         pytest.skip(f"hosted runs only with {HOSTED}, {HOSTED_KEY} and {HOSTED_TOKEN}")
     if urlsplit(base_url).hostname not in ("localhost", "127.0.0.1"):
@@ -61,7 +71,11 @@ def new_workspace(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[], str]
     client, made = SmartMemoryClient(base_url=base_url, token=token), []
 
     def make() -> str:
-        made.append(client.create_workspace(f"adapter test {uuid.uuid4().hex[:8]}")["workspace_id"])
+        made.append(
+            client.create_workspace(f"adapter test {uuid.uuid4().hex[:8]}")[
+                "workspace_id"
+            ]
+        )
         return made[-1]
 
     yield make
@@ -72,7 +86,11 @@ def new_workspace(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[], str]
 
 @pytest.fixture
 def hosted(new_workspace: Callable[[], str]) -> Target:
-    return Target("hosted", base_url=os.environ[HOSTED], workspaces={ALICE: new_workspace(), BOB: new_workspace()})
+    return Target(
+        "hosted",
+        base_url=os.environ[HOSTED],
+        workspaces={ALICE: new_workspace(), BOB: new_workspace()},
+    )
 
 
 @pytest.fixture(params=["lite", "hosted"])
@@ -97,20 +115,31 @@ class FakeService:
     def put(self, workspace: str, text: str, **metadata: str) -> str:
         """Store an item directly, as another program would."""
         item_id = uuid.uuid4().hex
-        self.items[item_id] = {"item_id": item_id, "content": text, "metadata": metadata, "workspace": workspace}
+        self.items[item_id] = {
+            "item_id": item_id,
+            "content": text,
+            "metadata": metadata,
+            "workspace": workspace,
+        }
         return item_id
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         with self._lock:
             self.calls.append(f"{request.method} {request.url.path}")
             if self.status:
-                return httpx.Response(self.status, json={"detail": "I live in Oslo. sk_secret"})
+                return httpx.Response(
+                    self.status, json={"detail": "I live in Oslo. sk_secret"}
+                )
             workspace = request.headers.get("X-Workspace-Id", "")
-            own = [item for item in self.items.values() if item["workspace"] == workspace]
+            own = [
+                item for item in self.items.values() if item["workspace"] == workspace
+            ]
             body = json.loads(request.content or b"{}")
             return self._route(request, workspace, own, body)
 
-    def _route(self, request: httpx.Request, workspace: str, own: list[dict], body: dict) -> httpx.Response:
+    def _route(
+        self, request: httpx.Request, workspace: str, own: list[dict], body: dict
+    ) -> httpx.Response:
         path = request.url.path
         if path == "/memory/add":
             item_id = self.put(workspace, body["content"], **body["metadata"])
@@ -121,15 +150,23 @@ class FakeService:
             return self._list(request.url.params, own)
         if path == "/memory/search":
             words = set(re.findall(r"\w+", body["query"].lower()))
-            found = [i for i in own if words & set(re.findall(r"\w+", i["content"].lower()))][: body["top_k"]]
-            return httpx.Response(200, json={"results": found, "coverage": self.coverage})
+            found = [
+                i for i in own if words & set(re.findall(r"\w+", i["content"].lower()))
+            ][: body["top_k"]]
+            return httpx.Response(
+                200, json={"results": found, "coverage": self.coverage}
+            )
         item = next((i for i in own if i["item_id"] == path.rsplit("/", 1)[-1]), None)
         if item is None:
             return httpx.Response(404, json={"detail": "not found"})
         return self._one(request.method, item, body)
 
     def _list(self, params: httpx.QueryParams, own: list[dict]) -> httpx.Response:
-        rows = [i for i in own if i["metadata"].get(params["metadata_key"]) == params["metadata_value"]]
+        rows = [
+            i
+            for i in own
+            if i["metadata"].get(params["metadata_key"]) == params["metadata_value"]
+        ]
         start = int(params["offset"])
         page = {"items": rows[start : start + int(params["limit"])], "total": len(rows)}
         counts = {"skipped_rows": 0, "unattributable_skipped_rows": 0, **self.skipped}
@@ -139,7 +176,14 @@ class FakeService:
         if method == "DELETE":
             del self.items[item["item_id"]]
         elif method == "PATCH" and self.held:
-            return httpx.Response(200, json={"status": "held_for_review", "review_id": "r", "item_id": item["item_id"]})
+            return httpx.Response(
+                200,
+                json={
+                    "status": "held_for_review",
+                    "review_id": "r",
+                    "item_id": item["item_id"],
+                },
+            )
         elif method == "PATCH":
             item["content"] = body["content"]
             item["metadata"].update(body["metadata"])
@@ -155,7 +199,9 @@ def service(monkeypatch: pytest.MonkeyPatch) -> FakeService:
         start(self, *args, **kwargs)
         hooks = self._client.event_hooks
         self._client.close()
-        self._client = httpx.Client(transport=httpx.MockTransport(fake.handle), event_hooks=hooks)
+        self._client = httpx.Client(
+            transport=httpx.MockTransport(fake.handle), event_hooks=hooks
+        )
 
     monkeypatch.setattr(SmartMemoryClient, "__init__", init)
     return fake

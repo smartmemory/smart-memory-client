@@ -60,10 +60,14 @@ def test_questions_replaced_and_deleted_in_new_processes(target: ex.Target) -> N
 
 def _save_outside(target: ex.Target, person: str, text: str) -> None:
     client = SmartMemoryClient(
-        base_url=target.base_url, token=os.environ["SMARTMEMORY_API_KEY"], workspace_id=target.workspaces[person]
+        base_url=target.base_url,
+        token=os.environ["SMARTMEMORY_API_KEY"],
+        workspace_id=target.workspaces[person],
     )
     client.add(text, use_pipeline=False, embed=True)
-    assert [hit.content for hit in client.search("What is the locker number?", top_k=5)][:1] == [text]
+    assert [
+        hit.content for hit in client.search("What is the locker number?", top_k=5)
+    ][:1] == [text]
     client.close()
 
 
@@ -87,7 +91,12 @@ def _failed(target: ex.Target, *words: str, **options: str) -> None:
     result = _run(target, "failures", **options)
     assert ex.wrong_failures(result, *words) == []
     for got in result.values():
-        assert ex.leaks(got["message"] + got["printed"], os.getenv("SMARTMEMORY_API_KEY", "")) == []
+        assert (
+            ex.leaks(
+                got["message"] + got["printed"], os.getenv("SMARTMEMORY_API_KEY", "")
+            )
+            == []
+        )
 
 
 def test_lite_folder_that_cannot_be_opened(lite: ex.Target) -> None:
@@ -108,7 +117,12 @@ def test_hosted_closed_port(monkeypatch: pytest.MonkeyPatch) -> None:
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
         port = free.getsockname()[1]
-    _failed(ex.Target("hosted", base_url=f"http://127.0.0.1:{port}", workspaces={ex.ALICE: "ws"}), "could not be reached")
+    _failed(
+        ex.Target(
+            "hosted", base_url=f"http://127.0.0.1:{port}", workspaces={ex.ALICE: "ws"}
+        ),
+        "could not be reached",
+    )
 
 
 def test_hosted_wrong_key(hosted: ex.Target, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -119,7 +133,11 @@ def test_hosted_wrong_key(hosted: ex.Target, monkeypatch: pytest.MonkeyPatch) ->
 
 def test_hosted_unknown_workspace(hosted: ex.Target) -> None:
     """E5."""
-    _failed(replace(hosted, workspaces={ex.ALICE: "ws_nobody_has_this"}), "workspace is unknown", "403")
+    _failed(
+        replace(hosted, workspaces={ex.ALICE: "ws_nobody_has_this"}),
+        "workspace is unknown",
+        "403",
+    )
 
 
 def test_hosted_two_people_on_one_workspace_in_two_processes(hosted: ex.Target) -> None:
@@ -134,7 +152,9 @@ def test_hosted_two_people_on_one_workspace_in_two_processes(hosted: ex.Target) 
 
 @pytest.fixture
 def memories(service):
-    with Memories.hosted(workspace_for={"alice": "ws-a", "bob": "ws-b"}.get, api_key=KEY) as made:
+    with Memories.hosted(
+        workspace_for={"alice": "ws-a", "bob": "ws-b"}.get, api_key=KEY
+    ) as made:
         yield made
 
 
@@ -144,7 +164,9 @@ def test_no_person(memories, user) -> None:
         memories.for_user(user)
 
 
-@pytest.mark.parametrize("workspace_for", [lambda user: None, lambda user: " ", {}.__getitem__])
+@pytest.mark.parametrize(
+    "workspace_for", [lambda user: None, lambda user: " ", {}.__getitem__]
+)
 def test_the_app_knows_no_workspace(service, workspace_for) -> None:
     notes = Memories.hosted(workspace_for=workspace_for, api_key=KEY).for_user("alice")
     with pytest.raises(UnknownWorkspaceError) as caught:
@@ -158,23 +180,39 @@ def test_two_people_on_one_workspace_in_one_process(service) -> None:
     alice, bob = both.for_user("alice"), both.for_user("bob")
     alice.put("home", ex.LISBON)
     for person in (bob, alice):
-        for call in (lambda p=person: p.search("live"), person.list, lambda p=person: p.delete("home")):
+        for call in (
+            lambda p=person: p.search("live"),
+            person.list,
+            lambda p=person: p.delete("home"),
+        ):
             with pytest.raises(SharedWorkspaceError):
                 call()
     assert len(service.items) == 1
 
 
-def test_a_workspace_with_notes_of_somebody_else_is_refused_before_a_save(memories, service) -> None:
-    service.put("ws-a", ex.KYOTO, sm_adapter="1", sm_adapter_owner="bob", sm_adapter_key="k")
+def test_a_workspace_with_notes_of_somebody_else_is_refused_before_a_save(
+    memories, service
+) -> None:
+    service.put(
+        "ws-a", ex.KYOTO, sm_adapter="1", sm_adapter_owner="bob", sm_adapter_key="k"
+    )
     with pytest.raises(SharedWorkspaceError):
         memories.for_user("alice").put("home", ex.LISBON)
     assert [item["content"] for item in service.items.values()] == [ex.KYOTO]
 
 
-def test_a_note_of_somebody_else_that_arrives_later_is_an_error(memories, service) -> None:
+def test_a_note_of_somebody_else_that_arrives_later_is_an_error(
+    memories, service
+) -> None:
     alice = memories.for_user("alice")
     alice.put("home", ex.LISBON)
-    service.put("ws-a", "I live in Kyoto.", sm_adapter="1", sm_adapter_owner="bob", sm_adapter_key="k")
+    service.put(
+        "ws-a",
+        "I live in Kyoto.",
+        sm_adapter="1",
+        sm_adapter_owner="bob",
+        sm_adapter_key="k",
+    )
     for call in (lambda: alice.search("live"), alice.list):
         with pytest.raises(SharedWorkspaceError):
             call()
@@ -197,7 +235,9 @@ def test_an_edit_held_for_review_is_an_error(memories, service) -> None:
     assert alice.get("home").text == ex.OSLO
 
 
-def test_an_edit_that_changes_nothing_is_an_error(memories, service, monkeypatch) -> None:
+def test_an_edit_that_changes_nothing_is_an_error(
+    memories, service, monkeypatch
+) -> None:
     alice = memories.for_user("alice")
     alice.put("home", ex.OSLO)
     monkeypatch.setattr(SmartMemoryClient, "update", lambda *a, **k: None)
@@ -205,10 +245,16 @@ def test_an_edit_that_changes_nothing_is_an_error(memories, service, monkeypatch
         alice.put("home", ex.LISBON)
 
 
-@pytest.mark.parametrize(("other_time", "stays"), [("1999", ex.LISBON), ("2999", ex.OSLO)])
-def test_two_processes_make_one_key_at_once(memories, service, caplog, other_time, stays) -> None:
+@pytest.mark.parametrize(
+    ("other_time", "stays"), [("1999", ex.LISBON), ("2999", ex.OSLO)]
+)
+def test_two_processes_make_one_key_at_once(
+    memories, service, caplog, other_time, stays
+) -> None:
     def other_writer(item: dict) -> None:
-        doc = item["metadata"]["sm_adapter_doc"].replace('"updated": "2', f'"updated": "{other_time}-2')
+        doc = item["metadata"]["sm_adapter_doc"].replace(
+            '"updated": "2', f'"updated": "{other_time}-2'
+        )
         service.put("ws-a", ex.OSLO, **{**item["metadata"], "sm_adapter_doc": doc})
         service.after_add = None
 
@@ -220,7 +266,9 @@ def test_two_processes_make_one_key_at_once(memories, service, caplog, other_tim
     assert ex.leaks(caplog.text, KEY) == []
 
 
-def test_incomplete_search_looks_wider_once_and_warns(memories, service, caplog) -> None:
+def test_incomplete_search_looks_wider_once_and_warns(
+    memories, service, caplog
+) -> None:
     alice = memories.for_user("alice")
     alice.put("home", ex.LISBON)
     service.coverage = {"complete": False}
@@ -247,7 +295,9 @@ NOTE_CALLS = {
 }
 
 
-def test_a_row_the_service_cannot_read_is_an_error(memories, service, caplog, unreadable) -> None:
+def test_a_row_the_service_cannot_read_is_an_error(
+    memories, service, caplog, unreadable
+) -> None:
     """The place is open already, so each operation has to see the count by itself. Nothing is changed."""
     alice = memories.for_user("alice")
     alice.put("home", ex.OSLO)
@@ -259,13 +309,19 @@ def test_a_row_the_service_cannot_read_is_an_error(memories, service, caplog, un
             told[name] = f"answered {call(alice)!r}"
         except MemoryUnavailableError as error:
             told[name] = str(error)
-    assert {name: text for name, text in told.items() if "could not read every saved note" not in text} == {}
+    assert {
+        name: text
+        for name, text in told.items()
+        if "could not read every saved note" not in text
+    } == {}
     assert [item["content"] for item in service.items.values()] == [ex.OSLO]
     assert set(service.calls) == {"GET /memory/list", "POST /memory/search"}
     assert ex.leaks("".join(told.values()) + caplog.text, KEY) == []
 
 
-def test_a_row_the_service_cannot_read_stops_the_check_for_other_people(memories, service, unreadable) -> None:
+def test_a_row_the_service_cannot_read_stops_the_check_for_other_people(
+    memories, service, unreadable
+) -> None:
     """Both counts of notes agree here, but the row that is missing could be somebody else's."""
     service.skipped = unreadable
     with pytest.raises(MemoryUnavailableError, match="could not read every saved note"):
@@ -273,7 +329,9 @@ def test_a_row_the_service_cannot_read_stops_the_check_for_other_people(memories
     assert set(service.calls) == {"GET /memory/list"} and service.items == {}
 
 
-def test_the_tools_never_say_nothing_is_saved_over_an_unreadable_row(memories, service, caplog, unreadable) -> None:
+def test_the_tools_never_say_nothing_is_saved_over_an_unreadable_row(
+    memories, service, caplog, unreadable
+) -> None:
     alice = memories.for_user("alice")
     assert alice.list() == []
     service.skipped = unreadable
@@ -290,13 +348,20 @@ def test_the_tools_never_say_nothing_is_saved_over_an_unreadable_row(memories, s
 def _tools_tell_an_unreadable_row(tools: MemoryTools) -> None:
     recalled = tools.recall("locker")
     assert "This does not mean there are none." in recalled.text
-    for result in (recalled, tools.remember(ex.LISBON), tools.remember(ex.LISBON, "home"), tools.forget("home")):
+    for result in (
+        recalled,
+        tools.remember(ex.LISBON),
+        tools.remember(ex.LISBON, "home"),
+        tools.forget("home"),
+    ):
         assert result.is_error and "could not read every saved note" in result.text
         assert NOTHING_SAVED not in result.text and NO_MATCH not in result.text
         assert ex.leaks(result.text, KEY) == []
 
 
-def test_a_row_that_becomes_unreadable_on_a_later_page_is_an_error(memories, service, monkeypatch, unreadable) -> None:
+def test_a_row_that_becomes_unreadable_on_a_later_page_is_an_error(
+    memories, service, monkeypatch, unreadable
+) -> None:
     alice = memories.for_user("alice")
     monkeypatch.setattr(_hosted, "_PAGE", 1)
     for key in ("home", "door"):
@@ -312,8 +377,18 @@ def test_a_row_that_becomes_unreadable_on_a_later_page_is_an_error(memories, ser
         alice.list()
 
 
-@pytest.mark.parametrize(("status", "words"), [(503, "HTTP 503"), (401, "refused the key"), (403, "scopes"), (429, "limit of this account")])
-def test_a_failing_service_is_told_and_leaks_nothing(memories, service, caplog, status, words) -> None:
+@pytest.mark.parametrize(
+    ("status", "words"),
+    [
+        (503, "HTTP 503"),
+        (401, "refused the key"),
+        (403, "scopes"),
+        (429, "limit of this account"),
+    ],
+)
+def test_a_failing_service_is_told_and_leaks_nothing(
+    memories, service, caplog, status, words
+) -> None:
     caplog.set_level(logging.INFO)
     alice = memories.for_user("alice")
     alice.put("home", ex.OSLO)
@@ -339,7 +414,11 @@ def test_the_key_of_the_app_wins_over_the_environment(service, monkeypatch) -> N
     monkeypatch.setenv("SMARTMEMORY_TOKEN", "sk_other")
     seen = []
     handle = service.handle
-    monkeypatch.setattr(service, "handle", lambda r: (seen.append(r.headers["Authorization"]), handle(r))[1])
+    monkeypatch.setattr(
+        service,
+        "handle",
+        lambda r: (seen.append(r.headers["Authorization"]), handle(r))[1],
+    )
     Memories.hosted(workspace_for=str, api_key=KEY).for_user("alice").list()
     assert set(seen) == {f"Bearer {KEY}"}
 
@@ -347,7 +426,14 @@ def test_the_key_of_the_app_wins_over_the_environment(service, monkeypatch) -> N
 def test_nothing_secret_in_a_printed_object(memories) -> None:
     alice = memories.for_user("alice")
     note = alice.put("home", ex.LISBON, data={"said": ex.OSLO})
-    for shown in (memories, alice, note, memories._people, vars(memories), vars(memories._people)):
+    for shown in (
+        memories,
+        alice,
+        note,
+        memories._people,
+        vars(memories),
+        vars(memories._people),
+    ):
         assert ex.leaks(repr(shown), KEY) == []
 
 
@@ -356,7 +442,10 @@ def test_spaces_sort_notes_and_keep_them_apart(memories) -> None:
     alice.put("home", ex.LISBON, space=("work", "trips"))
     alice.put("home", ex.LISBON, space=("private",))
     assert [n.space for n in alice.list(space=("work",))] == [("work", "trips")]
-    assert alice.list(space=("work",), exact=True) == [] and alice.search("live", space=("wor",)) == []
+    assert (
+        alice.list(space=("work",), exact=True) == []
+        and alice.search("live", space=("wor",)) == []
+    )
     assert alice.delete("home", space=("private",)) is True
     assert [n.space for n in alice.search("live")] == [("work", "trips")]
 
@@ -369,7 +458,16 @@ def test_replacing_a_note_replaces_its_data(memories) -> None:
     assert second.updated_at > first.updated_at
 
 
-@pytest.mark.parametrize("bad", [{"text": " "}, {"key": ""}, {"space": "work"}, {"space": ("",)}, {"data": {"x": {1}}}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"text": " "},
+        {"key": ""},
+        {"space": "work"},
+        {"space": ("",)},
+        {"data": {"x": {1}}},
+    ],
+)
 def test_a_note_that_cannot_be_saved(memories, service, bad) -> None:
     with pytest.raises(InvalidNoteError):
         memories.for_user("alice").put(**{"key": "home", "text": ex.LISBON, **bad})
@@ -397,9 +495,14 @@ def test_recall_tells_no_match_from_nothing_saved(memories) -> None:
 def test_lite_folders_are_private_and_do_not_name_the_person(lite: ex.Target) -> None:
     with Memories.lite(lite.folder) as memories:
         memories.for_user("alice").put("home", ex.LISBON)
-    paths = [os.path.join(lite.folder, "people", name) for name in os.listdir(os.path.join(lite.folder, "people"))]
+    paths = [
+        os.path.join(lite.folder, "people", name)
+        for name in os.listdir(os.path.join(lite.folder, "people"))
+    ]
     assert len(paths) == 1 and "alice" not in paths[0]
-    assert {stat.S_IMODE(os.stat(path).st_mode) for path in (lite.folder, *paths)} == {0o700}
+    assert {stat.S_IMODE(os.stat(path).st_mode) for path in (lite.folder, *paths)} == {
+        0o700
+    }
 
 
 def test_lite_refuses_extract(tmp_path) -> None:
@@ -411,9 +514,15 @@ def test_lite_with_more_people_than_open_folders(lite: ex.Target) -> None:
     people = [f"person {n}" for n in range(5)]
     with Memories.lite(lite.folder, max_open=2) as memories:
         with ThreadPoolExecutor(4) as threads:
-            list(threads.map(lambda p: memories.for_user(p).put("me", f"I am {p}."), people * 2))
+            list(
+                threads.map(
+                    lambda p: memories.for_user(p).put("me", f"I am {p}."), people * 2
+                )
+            )
         assert memories._people._pool.open_count <= 2
-        assert [memories.for_user(p).get("me").text for p in people] == [f"I am {p}." for p in people]
+        assert [memories.for_user(p).get("me").text for p in people] == [
+            f"I am {p}." for p in people
+        ]
     with pytest.raises(MemoryUnavailableError, match="closed"):
         memories.for_user("person 1").get("me")
 
@@ -442,7 +551,9 @@ def test_the_pool_closes_idle_places_and_never_one_in_use() -> None:
 
 
 @pytest.mark.parametrize("end", ["full", "closed"])
-def test_a_place_chosen_for_closing_stays_open_when_it_is_leased_again(monkeypatch, end) -> None:
+def test_a_place_chosen_for_closing_stays_open_when_it_is_leased_again(
+    monkeypatch, end
+) -> None:
     """The closing thread stops between choosing "a" and closing it, and "a" is leased in that moment."""
     pool, chosen, leased = _notes.PlacePool(1), threading.Event(), threading.Event()
     opened: list[_Place] = []

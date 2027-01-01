@@ -42,8 +42,16 @@ class ToolResult:
 
 
 def _arguments(required: list[str], **properties: str) -> dict[str, Any]:
-    fields = {name: {"type": "string", "description": text} for name, text in properties.items()}
-    return {"type": "object", "properties": fields, "required": required, "additionalProperties": False}
+    fields = {
+        name: {"type": "string", "description": text}
+        for name, text in properties.items()
+    }
+    return {
+        "type": "object",
+        "properties": fields,
+        "required": required,
+        "additionalProperties": False,
+    }
 
 
 REMEMBER = ToolSpec(
@@ -64,14 +72,18 @@ RECALL = ToolSpec(
 FORGET = ToolSpec(
     "forget",
     "Delete one saved note for good. Use recall first to find its id.",
-    _arguments(["note_id"], note_id="The id of the note, as recall or remember returned it."),
+    _arguments(
+        ["note_id"], note_id="The id of the note, as recall or remember returned it."
+    ),
 )
 
 
 class MemoryTools:
     """The three tools for one person's notes. They see only the notes of their own ``space``."""
 
-    def __init__(self, notes: Notes, *, space: Sequence[str] = (), recall_limit: int = 5) -> None:
+    def __init__(
+        self, notes: Notes, *, space: Sequence[str] = (), recall_limit: int = 5
+    ) -> None:
         self._notes = notes
         self._space = tuple(space)
         self._recall_limit = recall_limit
@@ -88,13 +100,21 @@ class MemoryTools:
     def recall(self, query: str) -> ToolResult:
         """The notes that answer ``query``, or why there are none."""
         try:
-            found = self._notes.search(query, limit=self._recall_limit, space=self._space, exact=True)
+            found = self._notes.search(
+                query, limit=self._recall_limit, space=self._space, exact=True
+            )
             if not found:
                 saved = self._notes.list(space=self._space, exact=True, limit=1)
                 return ToolResult(NO_MATCH if saved else NOTHING_SAVED)
         except MemoriesError as error:
-            return _failed("recall", "Saved notes could not be looked up. This does not mean there are none.", error)
-        return ToolResult("\n".join(f"- {note.text} (id: {note.key})" for note in found))
+            return _failed(
+                "recall",
+                "Saved notes could not be looked up. This does not mean there are none.",
+                error,
+            )
+        return ToolResult(
+            "\n".join(f"- {note.text} (id: {note.key})" for note in found)
+        )
 
     def forget(self, note_id: str) -> ToolResult:
         """Delete the note ``note_id``."""
@@ -103,12 +123,16 @@ class MemoryTools:
         except MemoriesError as error:
             return _failed("forget", "The note was not confirmed as deleted.", error)
         if not deleted:
-            return ToolResult("There is no note with this id, so nothing was deleted. Use recall to find the id.")
+            return ToolResult(
+                "There is no note with this id, so nothing was deleted. Use recall to find the id."
+            )
         return ToolResult("The note is deleted.", note_id=note_id)
 
 
 def _failed(tool: str, lost: str, error: MemoriesError) -> ToolResult:
     """An error result. The adapter's own errors carry no key and no note text, so their words can be passed on."""
     if not isinstance(error, InvalidNoteError):
-        logger.warning("The memory tool %s failed (%s). %s", tool, type(error).__name__, lost)
+        logger.warning(
+            "The memory tool %s failed (%s). %s", tool, type(error).__name__, lost
+        )
     return ToolResult(f"{lost} {error}", is_error=True)

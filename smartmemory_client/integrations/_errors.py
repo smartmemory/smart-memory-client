@@ -77,7 +77,9 @@ def explain(action: str, error: BaseException) -> MemoriesError:
             f"Could not {action} for certain: the answer was lost, so it may or may not have been done."
         )
     if status == 401:
-        return MemoryUnavailableError(f"Could not {action}: the service refused the key (HTTP 401).")
+        return MemoryUnavailableError(
+            f"Could not {action}: the service refused the key (HTTP 401)."
+        )
     if status == 403:
         return UnknownWorkspaceError(
             f"Could not {action}: the service refused access (HTTP 403). The workspace is unknown to this key, "
@@ -88,10 +90,16 @@ def explain(action: str, error: BaseException) -> MemoriesError:
             f"Could not {action}: the limit of this account is used up for now (HTTP 429). Try again later."
         )
     if status is not None:
-        return MemoryUnavailableError(f"Could not {action}: the service answered HTTP {status}.")
+        return MemoryUnavailableError(
+            f"Could not {action}: the service answered HTTP {status}."
+        )
     if isinstance(error, SmartMemoryTransportError):
-        return MemoryUnavailableError(f"Could not {action}: the service could not be reached.")
-    return MemoryUnavailableError(f"Could not {action}: memory could not be reached ({name}).")
+        return MemoryUnavailableError(
+            f"Could not {action}: the service could not be reached."
+        )
+    return MemoryUnavailableError(
+        f"Could not {action}: memory could not be reached ({name})."
+    )
 
 
 def is_missing(error: BaseException) -> bool:
