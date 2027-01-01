@@ -116,13 +116,12 @@ class LitePlace:
         rows = self._chat("SELECT doc FROM handled WHERE chat = ? ORDER BY rowid", chat)
         return [doc for (doc,) in rows]
 
-    def add_chat_record(self, chat: str, doc: str) -> str:
-        record = uuid.uuid4().hex
+    def add_chat_record(self, chat: str, doc: str, record_write: str) -> None:
+        record = f"{record_write}.{uuid.uuid4().hex}"
         self._chat("INSERT INTO handled VALUES (?, ?, ?)", record, chat, doc)
-        return record
 
-    def drop_chat_record(self, record_id: str) -> None:
-        self._chat("DELETE FROM handled WHERE id = ?", record_id)
+    def drop_chat_records(self, record_write: str) -> None:
+        self._chat("DELETE FROM handled WHERE id LIKE ?", f"{record_write}.%")
 
     def _chat(self, statement: str, *values: str) -> list[Any]:
         """Records have a file of their own: a search in Lite cannot leave items out, so there they would take places."""

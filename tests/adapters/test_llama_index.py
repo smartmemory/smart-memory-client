@@ -27,6 +27,8 @@ from llama_index.core.memory import Memory  # noqa: E402
 from llama_index.core.storage.chat_store.base_db import MessageStatus  # noqa: E402
 
 from smartmemory_client.integrations import Memories, MemoryUnavailableError  # noqa: E402
+from smartmemory_client.integrations import _chat as _chat_module  # noqa: E402
+from smartmemory_client.integrations._notes import _OwnPlace  # noqa: E402
 from smartmemory_client.integrations._tools import FORGET, NO_MATCH, RECALL, REMEMBER  # noqa: E402
 from smartmemory_client.integrations.llama_index import SmartMemoryBlock, memory_tools  # noqa: E402
 from tests.adapters import expectations as ex  # noqa: E402
@@ -563,6 +565,92 @@ def test_what_was_not_saved_can_be_saved_by_a_replay(hosted_notes, monkeypatch) 
     _delete_all(hosted_notes)
     _put(block, "chat-1", *chat)
     assert [n.text for n in hosted_notes.list()] == [ex.OSLO, "Assistant said: Oh."]
+
+
+@pytest.fixture(params=["lite", "fake"])
+def lite_or_fake_notes(request):
+    """Alice's notes in Lite, and hosted on the fake service."""
+    if request.param == "fake":
+        yield request.getfixturevalue("hosted_notes")
+        return
+    with ex.open_memories(request.getfixturevalue("lite")) as memories:
+        yield memories.for_user(ex.ALICE)
+
+
+def _fail_record(monkeypatch, nth: int, *, arrives: bool = False) -> None:
+    """One message per record, and the nth write of a record fails, before it arrives or after."""
+    add, calls = _OwnPlace.add_chat_record, []
+
+    def failing(place, *args, **kwargs):
+        calls.append(1)
+        if len(calls) != nth:
+            return add(place, *args, **kwargs)
+        if arrives:
+            add(place, *args, **kwargs)
+        raise RuntimeError("full")
+
+    monkeypatch.setattr(_chat_module, "_PER_RECORD", 1)
+    monkeypatch.setattr(_OwnPlace, "add_chat_record", failing)
+
+
+@pytest.mark.parametrize(
+    "nth,arrives",
+    [(2, False), (2, True)],
+    ids=["second-record-fails", "second-record-arrives-unconfirmed"],
+)
+def test_a_record_that_fails_leaves_no_message_marked(
+    lite_or_fake_notes, monkeypatch, nth: int, arrives: bool
+) -> None:
+    block = SmartMemoryBlock(lite_or_fake_notes, save_messages=True)
+    chat = (ex.LISBON, "Nice.", ex.OSLO, "Oh.")
+    with monkeypatch.context() as broken:
+        _fail_record(broken, nth, arrives=arrives)
+        with pytest.raises(MemoryUnavailableError):
+            _put(block, "chat-1", *chat)
+    assert lite_or_fake_notes.list() == []
+    _put(block, "chat-1", *chat)
+    assert sorted(note.text for note in lite_or_fake_notes.list()) == sorted(
+        [ex.LISBON, "Assistant said: Nice.", ex.OSLO, "Assistant said: Oh."]
+    )
+
+
+def test_a_failed_record_keeps_what_earlier_calls_recorded(
+    lite_or_fake_notes, monkeypatch
+) -> None:
+    block = SmartMemoryBlock(lite_or_fake_notes, save_messages=True)
+    first = (BICYCLE, "Nice.")
+    chat = (*first, ex.LISBON, "Oh.")
+    _put(block, "chat-1", *first)
+    _delete_all(lite_or_fake_notes)
+    with monkeypatch.context() as broken:
+        _fail_record(broken, 2)
+        with pytest.raises(MemoryUnavailableError):
+            _put(block, "chat-1", *chat)
+    _put(block, "chat-1", *chat)
+    assert sorted(note.text for note in lite_or_fake_notes.list()) == sorted(
+        [ex.LISBON, "Assistant said: Oh."]
+    )
+
+
+def test_records_that_cannot_be_taken_back_are_told(
+    hosted_notes, service, monkeypatch, caplog
+) -> None:
+    block = SmartMemoryBlock(hosted_notes, save_messages=True)
+    add, calls = _OwnPlace.add_chat_record, []
+
+    def service_goes_down(place, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            service.status = 503
+        return add(place, *args, **kwargs)
+
+    monkeypatch.setattr(_chat_module, "_PER_RECORD", 1)
+    monkeypatch.setattr(_OwnPlace, "add_chat_record", service_goes_down)
+    with pytest.raises(MemoryUnavailableError):
+        _put(block, "chat-1", ex.LISBON, "Nice.")
+    assert "Up to 2 chat message(s) that were not saved stay marked" in caplog.text
+    assert "2 flushed chat message(s) were not kept" in caplog.text
+    assert ex.leaks(caplog.text, KEY) == []
 
 
 def test_messages_that_could_not_be_saved_are_told(

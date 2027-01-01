@@ -33,6 +33,7 @@ from smartmemory_client.integrations._notes import (
 _PAGE = 200
 _STRIPES = 64
 _CHAT, _CHAT_DOC = "sm_adapter_chat", "sm_adapter_chat_doc"
+_CHAT_WRITE = "sm_adapter_chat_write"
 _CHAT_TEXT = "SmartMemory keeps this record so that deleted chat is not saved again. It holds no chat text."
 # Rows the service left out of a listing: this person's own, and those whose owner it could not read either.
 _SKIP_COUNTS = ("skipped_rows", "unattributable_skipped_rows")
@@ -207,23 +208,21 @@ class HostedPlace:
     def chat_records(self, chat: str) -> list[str]:
         return [row.props[_CHAT_DOC] for row in self._all(_CHAT, chat)]
 
-    def add_chat_record(self, chat: str, doc: str) -> str:
+    def add_chat_record(self, chat: str, doc: str, record_write: str) -> None:
         # Without MARK and OWNER, which make a note, and without an embedding.
         record = self._client.add(
             _CHAT_TEXT,
-            metadata={_CHAT: chat, _CHAT_DOC: doc},
+            metadata={_CHAT: chat, _CHAT_DOC: doc, _CHAT_WRITE: record_write},
             use_pipeline=False,
             embed=False,
         ).item_id
         if not record:
             raise MemoryUnavailableError("The chat record could not be confirmed.")
-        return record
 
-    def drop_chat_record(self, record_id: str) -> None:
-        try:
-            self._client.delete(record_id)
-        except SmartMemoryNotFoundError:
-            return
+    def drop_chat_records(self, record_write: str) -> None:
+        # Listed first: deleting while paging would step over records.
+        for row in list(self._all(_CHAT_WRITE, record_write)):
+            self.remove(row)
 
     def rows(self) -> Iterator[Row]:
         return self._all(MARK, MARK_VALUE)

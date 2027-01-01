@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import uuid
 from collections.abc import Sequence
 from dataclasses import astuple, dataclass, field
 from functools import partial
@@ -82,14 +83,14 @@ def keep_chat(notes: Notes, session: str, messages: Sequence[Said]) -> None:
         done = len(messages) - len(new)
         if told:
             # Before the notes: a crash in between loses a message, the other order could bring a deleted one back.
-            records = _write(notes, chat, list(dict.fromkeys(told)))
+            record_write = _write(notes, chat, list(dict.fromkeys(told)), len(new))
         for place, (one, text) in enumerate(new.items()):
             key = _key(session, one)
             try:
                 if notes.get(key) is None:
                     notes.put(key, text)
             except MemoriesError:
-                _reopen(notes, chat, records, told, list(new)[place:], key)
+                _reopen(notes, chat, record_write, told, list(new)[place:], key)
                 raise
             done += 1
     except MemoriesError:
@@ -104,7 +105,7 @@ def keep_chat(notes: Notes, session: str, messages: Sequence[Said]) -> None:
 def _reopen(
     notes: Notes,
     chat: str,
-    records: list[str],
+    record_write: str,
     told: list[Seen],
     unsaved: list[Seen],
     key: str,
@@ -116,17 +117,24 @@ def _reopen(
         still_open = set(unsaved[1:] if arrived else unsaved)
         rest = [one for one in dict.fromkeys(told) if one not in still_open]
         if rest:
-            _write(notes, chat, rest)
-        for record in records:
-            drop = partial(_OwnPlace.drop_chat_record, record_id=record)
-            notes._use("take back a chat record", drop)
+            _write(notes, chat, rest, 0)
+        _take_back(notes, record_write)
     except MemoriesError as error:
-        logger.warning(
-            "Up to %d chat message(s) that were not saved stay marked as handled (%s). Replaying the chat will not "
-            "save them.",
-            len(unsaved),
-            type(error).__name__,
-        )
+        _tell_marked(len(unsaved), error)
+
+
+def _take_back(notes: Notes, record_write: str) -> None:
+    drop = partial(_OwnPlace.drop_chat_records, record_write=record_write)
+    notes._use("take back a chat record", drop)
+
+
+def _tell_marked(unsaved: int, error: MemoriesError) -> None:
+    logger.warning(
+        "Up to %d chat message(s) that were not saved stay marked as handled (%s). Replaying the chat will not "
+        "save them.",
+        unsaved,
+        type(error).__name__,
+    )
 
 
 # --- records ---
@@ -143,13 +151,33 @@ def _read(notes: Notes, chat: str) -> list[Seen]:
     )
 
 
-def _write(notes: Notes, chat: str, seen: list[Seen]) -> list[str]:
-    records = []
-    for start in range(0, len(seen), _PER_RECORD):
-        doc = json.dumps([astuple(one) for one in seen[start : start + _PER_RECORD]])
-        add = partial(_OwnPlace.add_chat_record, chat=chat, doc=doc)
-        records.append(notes._use("record the chat", add))
-    return records
+def _write(notes: Notes, chat: str, seen: list[Seen], unsaved: int) -> str:
+    """Record ``seen``, all of it or nothing, and return the name under which this write can be taken back.
+
+    A record that raised may have arrived all the same, so taking back goes by that name and not by the ids returned.
+    ``unsaved`` is how many messages stay without a note if a part that arrived cannot be taken back.
+    """
+    record_write = uuid.uuid4().hex
+    try:
+        for start in range(0, len(seen), _PER_RECORD):
+            doc = json.dumps(
+                [astuple(one) for one in seen[start : start + _PER_RECORD]]
+            )
+            add = partial(
+                _OwnPlace.add_chat_record,
+                chat=chat,
+                doc=doc,
+                record_write=record_write,
+            )
+            notes._use("record the chat", add)
+    except MemoriesError:
+        try:
+            _take_back(notes, record_write)
+        except MemoriesError as error:
+            if unsaved:
+                _tell_marked(unsaved, error)
+        raise
+    return record_write
 
 
 # --- helpers ---
