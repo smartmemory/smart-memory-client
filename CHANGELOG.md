@@ -1,9 +1,16 @@
+## Unreleased - Adapters for LangGraph, LlamaIndex and the Claude Agent SDK (DIST-INTEGRATIONS-1, 2027-01-01)
+
+- Added: SmartMemory as a LangGraph store (`SmartMemoryStore`) and three memory tools for LangGraph and LangChain agents (`memory_tools`), in `smartmemory_client.integrations.langgraph`. Install with `pip install "smartmemory-client[langgraph]"`.
+- Added: `smartmemory_client.integrations.llama_index`: `SmartMemoryBlock` recalls a person's notes on every turn, `memory_tools` gives remember, recall and forget. With `save_messages=True` it also keeps chat, and a kept message that was deleted does not come back when the same chat is replayed. For this a record with one-way digests and no text stays in the person's memory. Install with `pip install "smartmemory-client[llama-index]"`.
+- Added: Claude Agent SDK adapter: `memory_server(notes)` and `recall_hook(notes)` in `smartmemory_client.integrations.claude_agent`. Install with `pip install "smartmemory-client[claude-agent]"`.
+- test: the `dev` extra installs the three frameworks, so CI runs the adapter tests.
+
 ## Unreleased - Shared core of the framework adapters (DIST-ADAPTER-SHARED-1, 2027-01-01)
 
 - feat: `smartmemory_client.integrations.Memories` keeps notes per person, in Lite (`Memories.lite(folder)`, one folder per person, no account) or hosted (`Memories.hosted(workspace_for=...)`, one workspace per person). `for_user(user)` gives `put`, `get`, `list`, `search` and `delete`. Saving again on a key replaces the text.
 - feat: `MemoryTools` has remember, recall and forget for any framework. No tool takes a user.
 - A memory that cannot be reached raises `MemoryUnavailableError` and is never an empty answer. Two people on one workspace, a missing user, missing credentials and an edit held for review are errors too. No error, log line or printed object carries the key or a note's text.
-- feat: the extras `langgraph`, `llama-index`, `claude-agent` and `lite`. The three framework adapters follow in their own changes, and the client is not released before they are in.
+- feat: the extras `langgraph`, `llama-index`, `claude-agent` and `lite`.
 - The hosted key needs the scopes `read:memories`, `write:memories` and `delete:memories`.
 - test: `tests/adapters/test_shared.py`, with the notes, questions and answers in `tests/adapters/expectations.py`.
 

@@ -58,6 +58,10 @@ dev = [
     "pytest-cov>=4.1.0",
     "mypy>=1.5.0",
     "ruff>=0.4.0",
+    # The three framework adapters, so that CI runs their tests. Same limits as in the extras above.
+    "langgraph>=1.3.2,<2",
+    "llama-index-core>=0.14.26,<0.15",
+    "claude-agent-sdk>=0.2.205,<0.3",
 ]
 
 [project.urls]
