@@ -83,6 +83,10 @@ def explain(action: str, error: BaseException) -> MemoriesError:
             f"Could not {action}: the service refused access (HTTP 403). The workspace is unknown to this key, "
             f"or the key lacks one of the scopes {SCOPES}."
         )
+    if status == 429:
+        return MemoryUnavailableError(
+            f"Could not {action}: the limit of this account is used up for now (HTTP 429). Try again later."
+        )
     if status is not None:
         return MemoryUnavailableError(f"Could not {action}: the service answered HTTP {status}.")
     if isinstance(error, SmartMemoryTransportError):

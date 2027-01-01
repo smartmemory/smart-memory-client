@@ -238,7 +238,7 @@ def test_a_row_the_service_cannot_read_is_not_a_missing_note(memories, service) 
         alice.get("home")
 
 
-@pytest.mark.parametrize(("status", "words"), [(503, "HTTP 503"), (401, "refused the key"), (403, "scopes"), (500, "HTTP 500")])
+@pytest.mark.parametrize(("status", "words"), [(503, "HTTP 503"), (401, "refused the key"), (403, "scopes"), (429, "limit of this account")])
 def test_a_failing_service_is_told_and_leaks_nothing(memories, service, caplog, status, words) -> None:
     caplog.set_level(logging.INFO)
     alice = memories.for_user("alice")
