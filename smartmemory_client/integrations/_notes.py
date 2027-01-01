@@ -90,6 +90,14 @@ class Place(Protocol):
 
     def search(self, query: str, size: int) -> Hits: ...
 
+    def chat_records(self, chat: str) -> list[str]:
+        """What ``add_chat_record`` stored for this chat. Records are not notes: no other method returns them."""
+
+    def add_chat_record(self, chat: str, doc: str) -> str:
+        """Store a record of handled chat, and return its id."""
+
+    def drop_chat_record(self, record_id: str) -> None: ...
+
     def check_readable(self) -> None:
         """Raise when the place says that it holds notes it cannot read."""
 
@@ -213,6 +221,19 @@ class _OwnPlace:
     def find(self, key_hash: str) -> list[Row]:
         """This person's rows on a key, newest first. More than one only after two writers met."""
         return sorted(self._own(self._place.find(key_hash)), key=_age, reverse=True)
+
+    def chat_records(self, chat: str) -> list[str]:
+        """``chat`` is a hash made with this person's own, so nobody else's record has it."""
+        return self._place.chat_records(chat)
+
+    def add_chat_record(self, chat: str, doc: str) -> str:
+        record = self._place.add_chat_record(chat, doc)
+        if doc not in self._place.chat_records(chat):
+            raise MemoryUnavailableError("The chat record could not be confirmed.")
+        return record
+
+    def drop_chat_record(self, record_id: str) -> None:
+        self._place.drop_chat_record(record_id)
 
     def _own(self, rows: Iterable[Row]) -> Iterator[Row]:
         """Only notes the adapter saved for this person. Somebody else's note is an error, not a gap."""

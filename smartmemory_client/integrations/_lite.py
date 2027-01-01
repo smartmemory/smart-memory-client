@@ -5,9 +5,11 @@ from __future__ import annotations
 import importlib.util
 import logging
 import os
+import sqlite3
 import threading
+import uuid
 from collections.abc import Iterator
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, closing
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +26,7 @@ from smartmemory_client.integrations._notes import (
 logger = logging.getLogger(__name__)
 
 _PAGE = 500
+_CHAT_FILE = "adapter-chat.sqlite3"
 
 
 class LitePeople:
@@ -60,6 +63,7 @@ class LitePlace:
             private.mkdir(mode=0o700, exist_ok=True)
         self._item = MemoryItem
         self._owner = owner
+        self._chat_file = folder / _CHAT_FILE
         self._lock = threading.RLock()
         self._memory = create_lite_memory(
             data_dir=str(folder),
@@ -107,6 +111,26 @@ class LitePlace:
             if not page.has_more:
                 return
             cursor = page.next_cursor
+
+    def chat_records(self, chat: str) -> list[str]:
+        rows = self._chat("SELECT doc FROM handled WHERE chat = ? ORDER BY rowid", chat)
+        return [doc for (doc,) in rows]
+
+    def add_chat_record(self, chat: str, doc: str) -> str:
+        record = uuid.uuid4().hex
+        self._chat("INSERT INTO handled VALUES (?, ?, ?)", record, chat, doc)
+        return record
+
+    def drop_chat_record(self, record_id: str) -> None:
+        self._chat("DELETE FROM handled WHERE id = ?", record_id)
+
+    def _chat(self, statement: str, *values: str) -> list[Any]:
+        """Records have a file of their own: a search in Lite cannot leave items out, so there they would take places."""
+        with closing(sqlite3.connect(self._chat_file, timeout=30)) as file, file:
+            file.execute(
+                "CREATE TABLE IF NOT EXISTS handled (id TEXT PRIMARY KEY, chat TEXT, doc TEXT)"
+            )
+            return file.execute(statement, values).fetchall()
 
     def check_readable(self) -> None:
         """Nothing to ask: Lite has no count of rows it left out."""
