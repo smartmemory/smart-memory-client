@@ -1,3 +1,12 @@
+## Unreleased - Shared core of the framework adapters (DIST-ADAPTER-SHARED-1, 2027-01-01)
+
+- feat: `smartmemory_client.integrations.Memories` keeps notes per person, in Lite (`Memories.lite(folder)`, one folder per person, no account) or hosted (`Memories.hosted(workspace_for=...)`, one workspace per person). `for_user(user)` gives `put`, `get`, `list`, `search` and `delete`. Saving again on a key replaces the text.
+- feat: `MemoryTools` has remember, recall and forget for any framework. No tool takes a user.
+- A memory that cannot be reached raises `MemoryUnavailableError` and is never an empty answer. Two people on one workspace, a missing user, missing credentials and an edit held for review are errors too. No error, log line or printed object carries the key or a note's text.
+- feat: the extras `langgraph`, `llama-index`, `claude-agent` and `lite`. The three framework adapters follow in their own changes, and the client is not released before they are in.
+- The hosted key needs the scopes `read:memories`, `write:memories` and `delete:memories`.
+- test: `tests/adapters/test_shared.py`, with the notes, questions and answers in `tests/adapters/expectations.py`.
+
 ## Unreleased - The rules of the installed packs: preview, activate, findings, state of the check (PACKS-RULES-SURFACES-1, 2026-12-28)
 
 - feat: `SmartMemoryClient` has `preview_pack_rules`, `activate_pack_rules`, `list_pack_rule_findings` and `get_pack_rules_check`. A finding is listed only for a person who can read every record it leans on, and the page does not tell that one was left out.
